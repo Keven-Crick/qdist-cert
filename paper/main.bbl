@@ -34,16 +34,18 @@ Mattias Ehatamm, Yi~Lee, Xiaodi Wu, and Runzhou Tao.
   \url{https://arxiv.org/abs/2605.16523}, May 2026.
 
 \bibitem{Halla2026twisted}
-M.~Halla.
+Mourad Halla.
 \newblock Qudit twisted-torus codes in the bivariate bicycle framework.
 \newblock arXiv:2602.04443v2, \url{https://arxiv.org/abs/2602.04443}, September
   2026.
 
 \bibitem{Hernando2024bz}
 Fernando Hernando, Gregorio Quintana-Ort{\'i}, and Markus Grassl.
-\newblock Computing the minimum distance of quantum codes via the
-  {Brouwer--Zimmermann} algorithm.
-\newblock arXiv:2408.10743v2, \url{https://arxiv.org/abs/2408.10743}, 2024.
+\newblock Fast algorithms and implementations for computing the minimum
+  distance of quantum codes.
+\newblock {\em ACM Transactions on Quantum Computing}, 7(2):Article~12, June
+  2026.
+\newblock arXiv:2408.10743v2, \url{https://arxiv.org/abs/2408.10743}.
 
 \bibitem{Jain2026qeclean}
 Stavan Jain, Nithin Raveendran, and Aws Albarghouthi.
@@ -78,8 +80,9 @@ Jong~Yeon Lee.
   2026.
 
 \bibitem{LiangChen2026}
-Z.~Liang and Y.-A. Chen.
-\newblock Qudit low-density parity-check codes on twisted tori.
+Zijian Liang and Yu-An Chen.
+\newblock Generalized $\mathbb{Z}_p$ toric codes as qudit low-density
+  parity-check codes.
 \newblock arXiv:2602.20158v2, \url{https://arxiv.org/abs/2602.20158}, 2026.
 
 \bibitem{Pryadko2022qdistrnd}
@@ -90,7 +93,7 @@ Leonid~P. Pryadko, Vadim~A. Shabashov, and Valerii~K. Kozin.
   2022.
 
 \bibitem{Spencer2026qudit}
-J.~Spencer, A.~Tanggara, T.~Haug, S.~Khu, and K.~Bharti.
+Daniel~J. Spencer, Andrew Tanggara, Tobias Haug, Derek Khu, and Kishor Bharti.
 \newblock Qudit low-density parity-check codes.
 \newblock {\em Quantum}, 10:2023, 2026.
 \newblock arXiv:2510.06495v2, \url{https://arxiv.org/abs/2510.06495}.
