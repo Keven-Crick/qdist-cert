@@ -4,6 +4,7 @@ type: software
 title: "qdist-cert: Standalone Replayable Exact-Distance Certificates for Odd-Prime Non-CSS Stabilizer Codes"
 version: 1.0.0
 date-released: 2026-12-20
+doi: "10.5281/zenodo.25442509"
 license: Apache-2.0
 repository-code: "https://github.com/Keven-Crick/qdist-cert"
 authors:
