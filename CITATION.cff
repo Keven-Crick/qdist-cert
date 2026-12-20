@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use qdist-cert or CERT-SPEC-r2, please cite it as below."
+type: software
+title: "qdist-cert: Standalone Replayable Exact-Distance Certificates for Odd-Prime Non-CSS Stabilizer Codes"
+version: 1.0.0
+date-released: 2026-12-20
+license: Apache-2.0
+repository-code: "https://github.com/Keven-Crick/qdist-cert"
+authors:
+  - family-names: Crick
+    given-names: Keven
+    orcid: "https://orcid.org/0009-0005-1705-5205"
+    email: "kevencrick@icloud.com"
+    affiliation: "Independent Researcher"
+keywords:
+  - quantum error correction
+  - qudit stabilizer codes
+  - exact distance certification
+  - branch and bound
+  - C++20

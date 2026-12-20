@@ -1,0 +1,29 @@
+\begin{thebibliography}{1}
+
+\bibitem{Crick2026quditexact}
+Keven Crick.
+\newblock Prime-qudit and binary 4-block strictly non-{LC}-{CSS} qldpc codes
+  with dual-{ISA} exact distance certificates and pure {Lean 4} obstructions.
+\newblock Zenodo v1.0.0, \url{https://doi.org/10.5281/zenodo.25440583},
+  December 2026.
+
+\bibitem{Ehatamm2026leanqec}
+Mattias Ehatamm, Yi~Lee, Xiaodi Wu, and Runzhou Tao.
+\newblock End-to-end formalization of quantum error correction.
+\newblock arXiv:2605.16523v1 (Lean-QEC),
+  \url{https://arxiv.org/abs/2605.16523}, May 2026.
+
+\bibitem{Jain2026qeclean}
+Stavan Jain, Nithin Raveendran, and Aws Albarghouthi.
+\newblock Specifying \& verifying quantum error-correcting codes.
+\newblock arXiv:2611.21236v1 (QECLean), \url{https://arxiv.org/abs/2611.21236},
+  November 2026.
+
+\bibitem{Lee2026qedist}
+Jong~Yeon Lee.
+\newblock {QEDist}: Practical exact distance certification for stabilizer
+  codes.
+\newblock arXiv:2611.21709v1, \url{https://arxiv.org/abs/2611.21709}, November
+  2026.
+
+\end{thebibliography}

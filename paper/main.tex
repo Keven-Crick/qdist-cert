@@ -1,0 +1,116 @@
+\documentclass[10pt,letterpaper]{article}
+
+\usepackage[margin=0.90in,top=0.88in,bottom=0.90in,headheight=19pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{colortbl}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage[most]{tcolorbox}
+\usepackage{xurl}
+\usepackage[
+  colorlinks=true,
+  linkcolor=NavyAccent,
+  citecolor=TealAccent,
+  urlcolor=NavyAccent,
+  pdftitle={qdist-cert: Standalone Replayable Exact-Distance Certificates for Odd-Prime Non-CSS Stabilizer Codes},
+  pdfauthor={Keven Crick},
+  pdfsubject={Quantum Error Correction, Qudit Stabilizer Codes, Replayable Distance Certificates, C++20}
+]{hyperref}
+\emergencystretch=2.6em
+
+\definecolor{NavyAccent}{HTML}{1B3B6F}
+\definecolor{TealAccent}{HTML}{0F766E}
+\definecolor{AmberAccent}{HTML}{B45309}
+\definecolor{SlateText}{HTML}{334155}
+\definecolor{TintAmber}{HTML}{FEF7EC}
+\definecolor{RowShade}{HTML}{F8FAFC}
+
+\titleformat{\section}{\large\bfseries\color{NavyAccent}}{\thesection}{0.7em}{}
+\titlespacing*{\section}{0pt}{11pt plus 3pt minus 2pt}{5pt plus 1pt}
+\captionsetup{font=small,labelfont={bf,color=NavyAccent},skip=6pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{SlateText}\textit{qdist-cert: Replayable Exact-Distance Certificates for Odd-Prime Non-CSS Stabilizer Codes}}
+\fancyhead[R]{\footnotesize\color{SlateText}Version 1.0.0 --- December 2026}
+\fancyfoot[C]{\footnotesize\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{NavyAccent!35}\leaders\hrule height \headrulewidth\hfill}}
+
+\newtcolorbox{epistemicbox}[1]{
+  colback=TintAmber,
+  colframe=AmberAccent!75,
+  fonttitle=\bfseries\small,
+  title={#1},
+  left=9pt,right=9pt,top=6pt,bottom=6pt,
+  boxrule=0.6pt,arc=2pt
+}
+
+\begin{document}
+
+\thispagestyle{plain}
+\begin{center}
+  {\LARGE\bfseries\color{NavyAccent} \texttt{qdist-cert}: Standalone Replayable Exact-Distance Certificates\\[4pt]
+  for Odd-Prime Non-CSS Stabilizer Codes}\\[11pt]
+  {\large\bfseries Keven Crick}\\[4pt]
+  {\small Independent Researcher \quad $\cdot$ \quad \texttt{kevencrick@icloud.com} \quad $\cdot$ \quad ORCID: \href{https://orcid.org/0009-0005-1705-5205}{\texttt{0009-0005-1705-5205}}}\\[5pt]
+  {\footnotesize Version \texttt{1.0.0} \quad $\cdot$ \quad December 20, 2026 \quad $\cdot$ \quad License: Apache-2.0 \quad $\cdot$ \quad ISO C++20 Stdlib (Hash-Disjoint Checker)}
+\end{center}
+\vspace{6pt}
+
+\begin{abstract}
+\noindent
+\texttt{qdist-cert} is a standalone ISO C++20 certificate generator (\texttt{src/qdist\_search.cpp}) and hash-disjoint standard-library verifier (\texttt{src/qdist\_check.cpp}, zero shared $60+$-character source lines, zero local includes) implementing specification \texttt{CERT-SPEC-r2} (\texttt{spec/CERT-SPEC.md}) for \textbf{odd-prime ($\mathbb{F}_3, \mathbb{F}_5$), general non-CSS stabilizer codes}. Given only a stabilizer matrix file and a Merkle-committed partitioned branch-and-bound certificate, the independent checker discharges obligations \texttt{O1} (integrity), \texttt{O2} (root/branch coverage recomputed from the code), \texttt{O3} (symmetry automorphism and precondition verification), \texttt{O4} (full per-cell pruning re-derivation), and \texttt{O5} (logical witness verification), while explicitly disclosing \texttt{O6} (pruning-rule soundness) as trusted prose in \texttt{CERT-SPEC-r2} \S7 (not formalized in Lean). On the target $\mathbb{F}_3$ non-CSS code \texttt{P3W6} $[[144, 36, 8]]_3$ ($16$ roots, $240$ cells, $67{,}564$ nodes, verified weight-$8$ logical), dual-ISA (\texttt{x86\_64} and \texttt{aarch64}) verification produces byte-identical certificates and \texttt{ACCEPT\_FULL} verdicts (\texttt{a6d1b889\ldots}), rejects $7/7$ tamper mutants in full mode, and makes no claim for binary ($p = 2$) codes (where \texttt{05oz/certify}, QECLean~\cite{Jain2026qeclean}, Lean-QEC~\cite{Ehatamm2026leanqec}, QEDist~\cite{Lee2026qedist}, and \texttt{hyqec} are prior art). \textbf{Priority is unassessed.}
+\end{abstract}
+
+\begin{epistemicbox}{Prior-Art Scope, Trusted Base Disclosure, and Dual-ISA Verification}
+\small
+\begin{itemize}[leftmargin=1.4em,itemsep=1.5pt,topsep=2pt]
+  \item \textbf{Binary ($p = 2$) Prior Art --- No Binary Claim:} Replayable binary stabilizer distance certificates are established prior art: \nolinkurl{github.com/05oz/certify} (canonical CNF + LRAT), QECLean~\cite{Jain2026qeclean} (Lean~4 kernel combinators), Lean-QEC~\cite{Ehatamm2026leanqec}, QEDist~\cite{Lee2026qedist}, and \texttt{hyqec} (BnB coverage + per-prune re-derivation, the closest design precedent). Binary inputs (\texttt{[[33,11,7]]\_2}) are included strictly as regression controls. \texttt{qdist-cert} is scoped exclusively to odd-prime ($\mathbb{F}_3, \mathbb{F}_5$) non-CSS stabilizer codes at $n \sim 120$--$260$ (cf.~\cite{Crick2026quditexact}; \texttt{CertBounds} handles $\mathbb{F}_q$ LRAT at $n \le 30$).
+  \item \textbf{Trusted Base Disclosure:} Obligation \texttt{O6} (pruning-rule soundness) is trusted prose (\texttt{spec/CERT-SPEC.md} \S7), not formalized in Lean. Labelled \texttt{spot} mode ($K = 16$ of $240$) is an uncertified audit only (accepting $2$ tampered certificates in testing as expected at $6.7\%$ per bad cell) and is never a certificate.
+  \item \textbf{Dual-ISA Verification:} Byte-identical cross-ISA (\texttt{x86\_64} == \texttt{aarch64}) certificate and checker outputs (\texttt{a6d1b889\ldots}), $0$ compiler warnings, $7/7$ tamper mutants rejected in full mode, and exact node-count match against the reference engine at $D = 5, 6, 7$ ($2{,}000 / 12{,}118 / 67{,}564$). Dated December~20, 2026; \textbf{priority is unassessed}.
+\end{itemize}
+\end{epistemicbox}
+
+\section{Normative Verification Obligations (\texttt{CERT-SPEC-r2})}
+\label{sec:obligations}
+
+\begin{table}[!htbp]
+\centering
+\caption{Verification obligations discharged by \texttt{src/qdist\_check.cpp} on \texttt{P3W6} $[[144, 36, 8]]_3$ (dual-ISA \texttt{ACCEPT\_FULL}, $240/240$ cells re-derived, $67{,}564$ nodes, byte-identical \texttt{x86}=\texttt{arm}).}
+\label{tab:obs}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.14}
+\begin{tabularx}{\textwidth}{@{}ll>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{ID} & \textbf{Status} & \textbf{Description (from \texttt{spec/CERT-SPEC.md})} \\
+\midrule
+\texttt{O1} & Checker-verified & Recomputes Merkle commitment root over listed cell transcripts \\
+\rowcolor{RowShade}
+\texttt{O2} & Checker-verified & Re-derives root set ($16$) and branch cells ($240$) directly from code file \\
+\texttt{O3} & Checker-verified & Verifies block-cyclic automorphism ($m = 36$) and B2 precondition \\
+\rowcolor{RowShade}
+\texttt{O4} & Checker-verified & Replays every prune and branch decision across all $240/240$ cells \\
+\texttt{O5} & Checker-verified & Verifies weight-$8$ logical commutes with all $108$ rows and lies outside $S$ \\
+\rowcolor{RowShade}
+\texttt{O6} & Trusted prose & Pruning-rule soundness argument (\texttt{spec/CERT-SPEC.md} \S7; not Lean-formalized) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+{\footnotesize\raggedright
+\bibliographystyle{plain}
+\bibliography{references}
+}
+
+\end{document}
