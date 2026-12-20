@@ -4,7 +4,7 @@ type: software
 title: "qdist-cert: Replayable Exact-Distance Certificates and Mechanized Pruning Soundness for Odd-Prime Non-CSS Stabilizer Codes"
 version: 1.1.0
 date-released: 2026-12-20
-doi: "10.5281/zenodo.25442509"
+doi: "10.5281/zenodo.25449603"
 license: Apache-2.0
 repository-code: "https://github.com/Keven-Crick/qdist-cert"
 authors:
