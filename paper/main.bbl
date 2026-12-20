@@ -1,4 +1,17 @@
-\begin{thebibliography}{1}
+\begin{thebibliography}{10}
+
+\bibitem{Bravyi2024gross}
+Sergey Bravyi, Andrew~W. Cross, Jay~M. Gambetta, Dmitri Maslov, Patrick Rall,
+  and Theodore~J. Yoder.
+\newblock High-threshold and low-overhead fault-tolerant quantum memory.
+\newblock {\em Nature}, 627:778--782, 2024.
+\newblock arXiv:2308.07915v2.
+
+\bibitem{Brsanch2026certbounds}
+Brsanch.
+\newblock {CertBounds}: {LRAT}-certified distance bounds for finite-field
+  quantum codes ($n \le 30$).
+\newblock Public {LRAT} verification suite, 2026.
 
 \bibitem{Crick2026quditexact}
 Keven Crick.
@@ -7,17 +20,55 @@ Keven Crick.
 \newblock Zenodo v1.0.0, \url{https://doi.org/10.5281/zenodo.25440583},
   December 2026.
 
+\bibitem{Crick2026qdistcertv1}
+Keven Crick.
+\newblock \texttt{qdist-cert}: Standalone replayable exact-distance
+  certificates for odd-prime non-{CSS} stabilizer codes (v1.0.0).
+\newblock Zenodo v1.0.0, \url{https://doi.org/10.5281/zenodo.25442509},
+  December 2026.
+
 \bibitem{Ehatamm2026leanqec}
 Mattias Ehatamm, Yi~Lee, Xiaodi Wu, and Runzhou Tao.
 \newblock End-to-end formalization of quantum error correction.
-\newblock arXiv:2605.16523v1 (Lean-QEC),
+\newblock arXiv:2605.16523v1 ({Lean-QEC}),
   \url{https://arxiv.org/abs/2605.16523}, May 2026.
+
+\bibitem{Halla2026twisted}
+M.~Halla.
+\newblock Qudit twisted-torus codes in the bivariate bicycle framework.
+\newblock arXiv:2602.04443v2, \url{https://arxiv.org/abs/2602.04443}, September
+  2026.
+
+\bibitem{Hernando2024bz}
+Fernando Hernando, Gregorio Quintana-Ort{\'i}, and Markus Grassl.
+\newblock Computing the minimum distance of quantum codes via the
+  {Brouwer--Zimmermann} algorithm.
+\newblock arXiv:2408.10743v2, \url{https://arxiv.org/abs/2408.10743}, 2024.
 
 \bibitem{Jain2026qeclean}
 Stavan Jain, Nithin Raveendran, and Aws Albarghouthi.
 \newblock Specifying \& verifying quantum error-correcting codes.
-\newblock arXiv:2611.21236v1 (QECLean), \url{https://arxiv.org/abs/2611.21236},
-  November 2026.
+\newblock arXiv:2611.21236v1 ({QECLean} v0.2.0),
+  \url{https://arxiv.org/abs/2611.21236}, November 2026.
+
+\bibitem{Kirtchakov2026certify}
+Daniel Kirtchakov.
+\newblock {05oz/certify}: Independently replayable {LRAT} distance certificates
+  for binary stabilizer codes.
+\newblock GitHub repository (Part~B, Apache-2.0 / CC-BY-4.0),
+  \url{https://github.com/05oz/certify}, 2026.
+
+\bibitem{Knill1997theory}
+Emanuel Knill and Raymond Laflamme.
+\newblock Theory of quantum error-correcting codes.
+\newblock {\em Physical Review A}, 55(2):900--911, 1997.
+\newblock arXiv:quant-ph/9604034.
+
+\bibitem{Laurie2013rfc6962}
+Ben Laurie, Adam Langley, and Emilia Kasper.
+\newblock Certificate transparency.
+\newblock IETF RFC~6962, \url{https://www.rfc-editor.org/rfc/rfc6962}, June
+  2013.
 
 \bibitem{Lee2026qedist}
 Jong~Yeon Lee.
@@ -25,5 +76,29 @@ Jong~Yeon Lee.
   codes.
 \newblock arXiv:2611.21709v1, \url{https://arxiv.org/abs/2611.21709}, November
   2026.
+
+\bibitem{LiangChen2026}
+Z.~Liang and Y.-A. Chen.
+\newblock Qudit low-density parity-check codes on twisted tori.
+\newblock arXiv:2602.20158v2, \url{https://arxiv.org/abs/2602.20158}, 2026.
+
+\bibitem{Pryadko2022qdistrnd}
+Leonid~P. Pryadko, Vadim~A. Shabashov, and Valerii~K. Kozin.
+\newblock {QDistRnd}: A {GAP} package for computing the distance of quantum
+  error-correcting codes.
+\newblock Journal of Open Source Software, 7(71):4120, and \texttt{dist-m4ri},
+  2022.
+
+\bibitem{Spencer2026qudit}
+J.~Spencer, A.~Tanggara, T.~Haug, S.~Khu, and K.~Bharti.
+\newblock Qudit low-density parity-check codes.
+\newblock {\em Quantum}, 10:2023, 2026.
+\newblock arXiv:2510.06495v2, \url{https://arxiv.org/abs/2510.06495}.
+
+\bibitem{Hyqec2026bnb}
+{Tencent-Hunyuan AI4Science}.
+\newblock {hyqec}: Branch-and-bound coverage certificates for qubit stabilizer
+  codes (\texttt{BNB\_CERT\_SPEC} v1.1 / v2.0-rc1).
+\newblock Public specification and verifier (\texttt{hyqec-verify}), 2026.
 
 \end{thebibliography}

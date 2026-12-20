@@ -1,0 +1,6 @@
+name = "qdistbnb"
+defaultTargets = ["QdistBnb", "QdistBnbProbe"]
+[[lean_lib]]
+name = "QdistBnb"
+[[lean_lib]]
+name = "QdistBnbProbe"

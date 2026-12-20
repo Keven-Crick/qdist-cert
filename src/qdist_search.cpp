@@ -1,5 +1,8 @@
 // qdist-search r1: certificate-emitting minimum-distance search for prime-field stabilizer codes.
-// Implements CERT-SPEC-r2 (QDCERT 1; file format unchanged from r1). ISO C++20, standard library only.
+// Implements CERT-SPEC-r3 (QDCERT 2). ISO C++20, standard library only.
+// v2: option found=<path> writes the logical found by a failed exclusion (QDVEC 1) for a counter-witness check.
+// v3 (CERT-SPEC-r4): option b2=1 (lower bound 5 from B2 alone); modes `cells` (one root range of a sharded tree)
+// and `assemble` (merge QDCELLS parts into one certificate, byte-identical to a monolithic emit).
 // The search rules (section 5.3) are a refactor of the lab r3/r4 GF(p) packing branch-and-bound,
 // with exact (non-hash) canonical-syndrome keys and per-cell transcripts added.
 //
@@ -443,7 +446,7 @@ struct BnbResult {
 };
 
 // Runs the CERT-SPEC 5.2-5.4 partitioned search. find_only: stop at the earliest logical found, no transcripts.
-BnbResult run_bnb(const Code &C, int D, int blk_size, uint64_t node_limit, bool find_only) {
+BnbResult run_bnb(const Code &C, int D, int blk_size, uint64_t node_limit, bool find_only, int ri_lo = 0, int ri_hi = 1 << 30) {
     BnbResult R;
     Engine E(C);
     E.node_limit = node_limit;
@@ -466,6 +469,7 @@ BnbResult run_bnb(const Code &C, int D, int blk_size, uint64_t node_limit, bool 
             int ck = E.mrv(rs);
             std::vector<int> El = E.eligible(ck);
             R.roots.push_back({blk, li, int(El.size())});
+            if (ri < ri_lo || ri >= ri_hi) continue;  // sharded run: root listed, its cells skipped
             for (int j = 0; j < int(El.size()); j++) {
                 for (int t = 0; t < j; t++) E.blocked[El[t]] = 1;
                 int oi = El[j];
@@ -640,12 +644,12 @@ int main(int argc, char **argv) {
         std::cout << "layer D " << D << " status " << (R.ok ? "excluded" : R.fail) << " total_nodes " << R.total << "\n";
         return R.ok ? 0 : 1;
     }
-    if (mode != "emit" || argc < 4) die("usage");
+    if ((mode != "emit" && mode != "cells" && mode != "assemble") || argc < 4) die("usage");
     Code C = read_code(argv[2]);
     std::string out = argv[3];
-    int pure_t = 0, D = 0, blk = 1, find_D = 0, nonlccss = 0;
+    int pure_t = 0, D = 0, blk = 1, find_D = 0, nonlccss = 0, b2 = 0, ri_lo = 0, ri_hi = 1 << 30;
     uint64_t node_limit = ~0ULL;
-    std::string sym = "none", wit_file;
+    std::string sym = "none", wit_file, found_file, parts;
     for (int i = 4; i < argc; i++) {
         std::string a = argv[i];
         auto eq = a.find('=');
@@ -653,21 +657,59 @@ int main(int argc, char **argv) {
         std::string k = a.substr(0, eq), v = a.substr(eq + 1);
         if (k == "pure") pure_t = std::atoi(v.c_str());
         else if (k == "bnb") D = std::atoi(v.c_str());
+        else if (k == "b2") b2 = std::atoi(v.c_str());
         else if (k == "sym") { sym = v; if (v == "none") blk = 1; else if (v.rfind("block:", 0) == 0) blk = std::atoi(v.substr(6).c_str()); else die("bad sym"); }
         else if (k == "witness") { if (v.rfind("file:", 0) == 0) wit_file = v.substr(5); else if (v.rfind("find:", 0) == 0) find_D = std::atoi(v.substr(5).c_str()); else die("bad witness"); }
         else if (k == "nonlccss") nonlccss = std::atoi(v.c_str());
         else if (k == "node_limit") node_limit = std::strtoull(v.c_str(), nullptr, 10);
+        else if (k == "found") found_file = v;
+        else if (k == "roots") { auto c = v.find(':'); if (c == std::string::npos) die("bad roots"); ri_lo = std::atoi(v.substr(0, c).c_str()); ri_hi = std::atoi(v.substr(c + 1).c_str()); }
+        else if (k == "parts") parts = v;
         else die("unknown option " + k);
     }
     Field F(C.p);
     if (!isotropic(C, F)) die("code not isotropic", 1);
     Rref rr = rref(C.H, 2 * C.n, F);
     int rank = int(rr.pivs.size());
-    if (C.n - rank < 1 && (pure_t > 0 || D > 0 || find_D > 0 || !wit_file.empty())) die("k < 1", 1);
+    if (C.n - rank < 1 && (pure_t > 0 || D > 0 || find_D > 0 || b2 > 0 || !wit_file.empty())) die("k < 1", 1);
+    // basis- and order-invariant group binding (CERT-SPEC-r3 section 2A; idea credited to hyqec group_sha256)
+    std::string grp = "QDGROUP1 " + std::to_string(C.p) + " " + std::to_string(C.n) + " " + std::to_string(rank) + "\n";
+    for (const Vec &row : rr.basis) grp += vec_str(row) + "\n";
+    std::string code_sha = sha_hex(C.file_bytes), group_sha = sha_hex(grp);
+    std::string symtxt = (blk == 1 && sym == "none") ? "none" : ("block " + std::to_string(blk));
 
-    std::ostringstream body;
+    auto root_line = [](size_t ri, const RootRec &r) {
+        return "root " + std::to_string(ri) + " blk " + std::to_string(r.blk) + " line " + std::to_string(r.line) + " nbr " + std::to_string(r.nbr);
+    };
+    auto cell_line = [](size_t ci, const CellRec &c) {
+        return "cell " + std::to_string(ci) + " root " + std::to_string(c.ri) + " br " + std::to_string(c.br) +
+               " nodes " + std::to_string(c.nodes) + " tr " + c.tr;
+    };
+
+    if (mode == "cells") {
+        // CERT-SPEC-r4 section 5A: one root range [ri_lo, ri_hi) of the partitioned tree
+        if (D < 5) die("cells requires bnb >= 5");
+        BnbResult R = run_bnb(C, D, blk, node_limit, false, ri_lo, ri_hi);
+        if (!R.ok) die("bnb failed: " + R.fail, 1);
+        int nroots = int(R.roots.size());
+        if (ri_lo < 0 || ri_hi > nroots || ri_lo >= ri_hi) die("bad root range");
+        size_t total_cells = 0, ci_lo = 0;
+        for (int ri = 0; ri < nroots; ri++) { if (ri < ri_lo) ci_lo += R.roots[ri].nbr; total_cells += R.roots[ri].nbr; }
+        std::ostringstream body;
+        for (int ri = ri_lo; ri < ri_hi; ri++) body << root_line(ri, R.roots[ri]) << "\n";
+        size_t ci = ci_lo;
+        for (const auto &c : R.cells) body << cell_line(ci++, c) << "\n";
+        std::ofstream o(out, std::ios::binary);
+        o << "QDCELLS 1\ncode_sha256 " << code_sha << "\ngroup_sha256 " << group_sha << "\n"
+          << "bnb D " << D << " sym " << symtxt << " roots " << nroots << " cells " << total_cells << "\n"
+          << "range " << ri_lo << " " << ri_hi << " cells " << ci_lo << " " << ci << "\n" << body.str() << "end\n";
+        if (!o) die("write failed");
+        std::cout << "cells " << out << " roots " << ri_lo << ":" << ri_hi << " cells " << ci_lo << ":" << ci << "\n";
+        return 0;
+    }
+
     int lower = 1;
-    std::string pure_line, bnb_block, log_line, nl_block;
+    std::string pure_line, b2_line, bnb_block, log_line, nl_block;
     if (pure_t > 0) {
         uint64_t ball = 0;
         std::string dg = pure_digest(C, pure_t, ball);
@@ -675,28 +717,90 @@ int main(int argc, char **argv) {
         pure_line = "pure t " + std::to_string(pure_t) + " ball " + std::to_string(ball) + " digest " + dg + "\n";
         lower = std::max(lower, 2 * pure_t + 1);
     }
-    if (D > 0) {
+    if (b2 > 0) {
+        // CERT-SPEC-r4 section 4A: B2 alone gives d >= 5, degenerate codes included
+        Engine E(C);
+        if (!E.build_b2()) {
+            if (!found_file.empty()) {
+                std::ofstream fo(found_file, std::ios::binary);
+                fo << "QDVEC 1 " << C.n << "\n" << vec_str(E.found_vec) << "\n";
+                std::cout << "found_logical weight " << weight(E.found_vec, C.n) << " written " << found_file << "\n";
+            }
+            die("b2 failed: b2_logical", 1);
+        }
+        b2_line = "b2 D 4\n";
+        lower = std::max(lower, 5);
+    }
+    if (mode == "assemble") {
+        if (D < 5 || parts.empty()) die("assemble requires bnb >= 5 and parts=");
+        std::vector<std::string> roots, cells;
+        long long nroots = -1, ncells = -1, next_root = 0, next_cell = 0;
+        uint64_t sum_nodes = 0;
+        std::stringstream ps(parts);
+        std::string pf;
+        while (std::getline(ps, pf, ',')) {
+            std::ifstream in(pf, std::ios::binary);
+            if (!in) die("cannot open part " + pf);
+            std::vector<std::string> L;
+            std::string line;
+            while (std::getline(in, line)) L.push_back(line);
+            if (L.size() < 6 || L[0] != "QDCELLS 1" || L[1] != "code_sha256 " + code_sha || L[2] != "group_sha256 " + group_sha)
+                die("part header mismatch " + pf);
+            std::istringstream h(L[3]);
+            std::string w1, w2, w3, w4, w5, w6, w7;
+            int pD = 0; long long pR = 0, pC = 0;
+            h >> w1 >> w2 >> pD >> w3;
+            std::string psym; h >> psym;
+            if (psym == "block") { std::string b; h >> b; psym += " " + b; }
+            h >> w4 >> pR >> w5 >> pC;
+            if (w1 != "bnb" || pD != D || psym != symtxt) die("part parameters mismatch " + pf);
+            if (nroots < 0) { nroots = pR; ncells = pC; } else if (pR != nroots || pC != ncells) die("part totals mismatch " + pf);
+            std::istringstream rg(L[4]);
+            long long rlo, rhi, clo, chi;
+            rg >> w6 >> rlo >> rhi >> w7 >> clo >> chi;
+            if (w6 != "range" || rlo != next_root || clo != next_cell) die("parts not contiguous at " + pf);
+            if (L.back() != "end") die("part trailer " + pf);
+            for (size_t k = 5; k + 1 < L.size(); k++) {
+                if (L[k].rfind("root ", 0) == 0) roots.push_back(L[k]);
+                else if (L[k].rfind("cell ", 0) == 0) {
+                    cells.push_back(L[k]);
+                    std::istringstream cl(L[k]);
+                    std::string t; uint64_t nn = 0;
+                    for (int f = 0; f < 7; f++) cl >> t;
+                    cl >> nn;
+                    sum_nodes += nn;
+                } else die("part body line " + pf);
+            }
+            next_root = rhi; next_cell = chi;
+            if ((long long)roots.size() != next_root || (long long)cells.size() != next_cell) die("part counts mismatch " + pf);
+        }
+        if (next_root != nroots || next_cell != ncells) die("parts do not cover all roots/cells");
+        std::vector<std::string> leaves = roots;
+        leaves.insert(leaves.end(), cells.begin(), cells.end());
+        std::ostringstream lines;
+        for (const auto &l : leaves) lines << l << "\n";
+        bnb_block = "bnb D " + std::to_string(D) + " sym " + symtxt + " roots " + std::to_string(nroots) +
+                    " cells " + std::to_string(ncells) + " total_nodes " + std::to_string(uint64_t(nroots) + sum_nodes) +
+                    " merkle " + to_hex(mth(leaves, 0, leaves.size())) + "\n" + lines.str();
+        lower = std::max(lower, D + 1);
+    } else if (D > 0) {
         if (D < 5) die("bnb requires D >= 5");
         BnbResult R = run_bnb(C, D, blk, node_limit, false);
-        if (!R.ok) die("bnb failed: " + R.fail, 1);
+        if (!R.ok) {
+            if ((R.fail == "found_logical" || R.fail == "b2_logical") && !found_file.empty() && !R.found_vec.empty()) {
+                std::ofstream fo(found_file, std::ios::binary);
+                fo << "QDVEC 1 " << C.n << "\n" << vec_str(R.found_vec) << "\n";
+                std::cout << "found_logical weight " << weight(R.found_vec, C.n) << " written " << found_file << "\n";
+            }
+            die("bnb failed: " + R.fail, 1);
+        }
         std::vector<std::string> leaves;
         std::ostringstream lines;
-        for (size_t ri = 0; ri < R.roots.size(); ri++) {
-            std::string l = "root " + std::to_string(ri) + " blk " + std::to_string(R.roots[ri].blk) + " line " +
-                            std::to_string(R.roots[ri].line) + " nbr " + std::to_string(R.roots[ri].nbr);
-            leaves.push_back(l); lines << l << "\n";
-        }
-        for (size_t ci = 0; ci < R.cells.size(); ci++) {
-            const auto &c = R.cells[ci];
-            std::string l = "cell " + std::to_string(ci) + " root " + std::to_string(c.ri) + " br " + std::to_string(c.br) +
-                            " nodes " + std::to_string(c.nodes) + " tr " + c.tr;
-            leaves.push_back(l); lines << l << "\n";
-        }
-        std::string root = to_hex(mth(leaves, 0, leaves.size()));
-        std::string symtxt = (blk == 1 && sym == "none") ? "none" : ("block " + std::to_string(blk));
+        for (size_t ri = 0; ri < R.roots.size(); ri++) { leaves.push_back(root_line(ri, R.roots[ri])); lines << leaves.back() << "\n"; }
+        for (size_t ci = 0; ci < R.cells.size(); ci++) { leaves.push_back(cell_line(ci, R.cells[ci])); lines << leaves.back() << "\n"; }
         bnb_block = "bnb D " + std::to_string(D) + " sym " + symtxt + " roots " + std::to_string(R.roots.size()) +
                     " cells " + std::to_string(R.cells.size()) + " total_nodes " + std::to_string(R.total) +
-                    " merkle " + root + "\n" + lines.str();
+                    " merkle " + to_hex(mth(leaves, 0, leaves.size())) + "\n" + lines.str();
         lower = std::max(lower, D + 1);
     }
     Vec wit;
@@ -728,11 +832,12 @@ int main(int argc, char **argv) {
         }
     }
     std::ostringstream cert;
-    cert << "QDCERT 1\n";
-    cert << "code_sha256 " << sha_hex(C.file_bytes) << "\n";
+    cert << "QDCERT 2\n";
+    cert << "code_sha256 " << code_sha << "\n";
+    cert << "group_sha256 " << group_sha << "\n";
     cert << "field " << C.p << " n " << C.n << " rows " << C.m << " rank " << rank << "\n";
     cert << "claim lower " << lower << " upper " << upper << "\n";
-    cert << pure_line << bnb_block << log_line << nl_block << "end\n";
+    cert << pure_line << b2_line << bnb_block << log_line << nl_block << "end\n";
     std::ofstream o(out, std::ios::binary);
     o << cert.str();
     if (!o) die("write failed");

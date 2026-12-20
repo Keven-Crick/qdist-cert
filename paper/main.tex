@@ -1,6 +1,6 @@
 \documentclass[10pt,letterpaper]{article}
 
-\usepackage[margin=0.90in,top=0.88in,bottom=0.90in,headheight=19pt]{geometry}
+\usepackage[margin=0.70in,top=0.68in,bottom=0.68in,headheight=20pt,headsep=10pt]{geometry}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{lmodern}
@@ -8,6 +8,7 @@
 \usepackage{amsmath,amssymb,amsthm,mathtools}
 \usepackage{booktabs}
 \usepackage{tabularx}
+\usepackage{array}
 \usepackage{colortbl}
 \usepackage{xcolor}
 \usepackage{enumitem}
@@ -21,27 +22,42 @@
   linkcolor=NavyAccent,
   citecolor=TealAccent,
   urlcolor=NavyAccent,
-  pdftitle={qdist-cert: Standalone Replayable Exact-Distance Certificates for Odd-Prime Non-CSS Stabilizer Codes},
+  pdftitle={qdist-cert: Replayable Exact-Distance Certificates and Mechanized Pruning Soundness for Odd-Prime Non-CSS Stabilizer Codes},
   pdfauthor={Keven Crick},
-  pdfsubject={Quantum Error Correction, Qudit Stabilizer Codes, Replayable Distance Certificates, C++20}
+  pdfsubject={Quantum Error Correction, Qudit Stabilizer Codes, Replayable Distance Certificates, Lean 4, C++20}
 ]{hyperref}
-\emergencystretch=2.6em
+\emergencystretch=3em
 
 \definecolor{NavyAccent}{HTML}{1B3B6F}
 \definecolor{TealAccent}{HTML}{0F766E}
 \definecolor{AmberAccent}{HTML}{B45309}
 \definecolor{SlateText}{HTML}{334155}
 \definecolor{TintAmber}{HTML}{FEF7EC}
+\definecolor{TintBlue}{HTML}{F0F5FA}
 \definecolor{RowShade}{HTML}{F8FAFC}
 
-\titleformat{\section}{\large\bfseries\color{NavyAccent}}{\thesection}{0.7em}{}
-\titlespacing*{\section}{0pt}{11pt plus 3pt minus 2pt}{5pt plus 1pt}
-\captionsetup{font=small,labelfont={bf,color=NavyAccent},skip=6pt}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\titleformat{\section}{\large\bfseries\color{NavyAccent}}{\thesection}{0.6em}{}
+\titlespacing*{\section}{0pt}{8.5pt plus 2pt minus 1.5pt}{3.5pt plus 1pt}
+\titleformat{\subsection}{\normalsize\bfseries\color{SlateText}}{\thesubsection}{0.5em}{}
+\titlespacing*{\subsection}{0pt}{6pt plus 1.5pt minus 1pt}{2.5pt plus 0.5pt}
+\captionsetup{font=small,labelfont={bf,color=NavyAccent},skip=4pt}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
 
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[L]{\footnotesize\color{SlateText}\textit{qdist-cert: Replayable Exact-Distance Certificates for Odd-Prime Non-CSS Stabilizer Codes}}
-\fancyhead[R]{\footnotesize\color{SlateText}Version 1.0.0 --- December 2026}
+\fancyhead[L]{\footnotesize\color{SlateText}\textit{qdist-cert: Exact-Distance Certificates for Odd-Prime Non-CSS Stabilizer Codes}}
+\fancyhead[R]{\footnotesize\color{SlateText}v1.1.0 --- December 2026}
 \fancyfoot[C]{\footnotesize\thepage}
 \renewcommand{\headrulewidth}{0.4pt}
 \renewcommand{\headrule}{\hbox to\headwidth{\color{NavyAccent!35}\leaders\hrule height \headrulewidth\hfill}}
@@ -51,64 +67,624 @@
   colframe=AmberAccent!75,
   fonttitle=\bfseries\small,
   title={#1},
-  left=9pt,right=9pt,top=6pt,bottom=6pt,
+  left=7pt,right=7pt,top=4pt,bottom=4pt,
   boxrule=0.6pt,arc=2pt
 }
+
+\newtcolorbox{codebox}[1]{
+  colback=TintBlue,
+  colframe=NavyAccent!55,
+  fonttitle=\bfseries\small,
+  title={#1},
+  left=7pt,right=7pt,top=4pt,bottom=4pt,
+  boxrule=0.5pt,arc=2pt
+}
+
+\newcommand{\Fp}{\mathbb{F}_p}
+\newcommand{\Fthree}{\mathbb{F}_3}
+\newcommand{\Ffive}{\mathbb{F}_5}
+\newcommand{\Fseven}{\mathbb{F}_7}
+\newcommand{\Ftwo}{\mathbb{F}_2}
+\newcommand{\wt}{\operatorname{wt}}
+\newcommand{\syn}{\operatorname{syn}}
+\newcommand{\supp}{\operatorname{supp}}
+\newcommand{\rowsp}{\operatorname{rowspace}}
+\newcommand{\code}[1]{\texttt{#1}}
 
 \begin{document}
 
 \thispagestyle{plain}
 \begin{center}
-  {\LARGE\bfseries\color{NavyAccent} \texttt{qdist-cert}: Standalone Replayable Exact-Distance Certificates\\[4pt]
-  for Odd-Prime Non-CSS Stabilizer Codes}\\[11pt]
-  {\large\bfseries Keven Crick}\\[4pt]
-  {\small Independent Researcher \quad $\cdot$ \quad \texttt{kevencrick@icloud.com} \quad $\cdot$ \quad ORCID: \href{https://orcid.org/0009-0005-1705-5205}{\texttt{0009-0005-1705-5205}}}\\[5pt]
-  {\footnotesize Version \texttt{1.0.0} \quad $\cdot$ \quad December 20, 2026 \quad $\cdot$ \quad License: Apache-2.0 \quad $\cdot$ \quad ISO C++20 Stdlib (Hash-Disjoint Checker)}
+  {\LARGE\bfseries\color{NavyAccent} \texttt{qdist-cert}: Replayable Exact-Distance Certificates and Mechanized\\[2pt]
+  Pruning Soundness for Odd-Prime Non-CSS Stabilizer Codes}\\[8pt]
+  {\large\bfseries Keven Crick}\\[2pt]
+  {\small Independent Researcher \quad $\cdot$ \quad \texttt{kevencrick@icloud.com} \quad $\cdot$ \quad ORCID: \href{https://orcid.org/0009-0005-1705-5205}{\texttt{0009-0005-1705-5205}}}\\[3pt]
+  {\footnotesize Version \texttt{1.1.0} (Upgrading \href{https://doi.org/10.5281/zenodo.25442509}{\texttt{10.5281/zenodo.25442509}}) \quad $\cdot$ \quad December 20, 2026 \quad $\cdot$ \quad Apache-2.0 \quad $\cdot$ \quad ISO C++20 \& Pure-\texttt{Init} Lean~4.37.0}
 \end{center}
-\vspace{6pt}
+\vspace{2pt}
 
 \begin{abstract}
 \noindent
-\texttt{qdist-cert} is a standalone ISO C++20 certificate generator (\texttt{src/qdist\_search.cpp}) and hash-disjoint standard-library verifier (\texttt{src/qdist\_check.cpp}, zero shared $60+$-character source lines, zero local includes) implementing specification \texttt{CERT-SPEC-r2} (\texttt{spec/CERT-SPEC.md}) for \textbf{odd-prime ($\mathbb{F}_3, \mathbb{F}_5$), general non-CSS stabilizer codes}. Given only a stabilizer matrix file and a Merkle-committed partitioned branch-and-bound certificate, the independent checker discharges obligations \texttt{O1} (integrity), \texttt{O2} (root/branch coverage recomputed from the code), \texttt{O3} (symmetry automorphism and precondition verification), \texttt{O4} (full per-cell pruning re-derivation), and \texttt{O5} (logical witness verification), while explicitly disclosing \texttt{O6} (pruning-rule soundness) as trusted prose in \texttt{CERT-SPEC-r2} \S7 (not formalized in Lean). On the target $\mathbb{F}_3$ non-CSS code \texttt{P3W6} $[[144, 36, 8]]_3$ ($16$ roots, $240$ cells, $67{,}564$ nodes, verified weight-$8$ logical), dual-ISA (\texttt{x86\_64} and \texttt{aarch64}) verification produces byte-identical certificates and \texttt{ACCEPT\_FULL} verdicts (\texttt{a6d1b889\ldots}), rejects $7/7$ tamper mutants in full mode, and makes no claim for binary ($p = 2$) codes (where \texttt{05oz/certify}, QECLean~\cite{Jain2026qeclean}, Lean-QEC~\cite{Ehatamm2026leanqec}, QEDist~\cite{Lee2026qedist}, and \texttt{hyqec} are prior art). \textbf{Priority is unassessed.}
+Exact minimum-distance claims for quantum low-density parity-check (qLDPC) stabilizer codes frequently rely on randomized upper-bound heuristics or uncertified integer-programming runs whose exclusion trees cannot be audited by third parties. While replayable exact-distance certificates are now established for binary ($p = 2$) qubit codes via SAT/LRAT, Lean~4 kernel combinators, and branch-and-bound coverage verifiers, no equivalent standalone replayable certification toolchain has been documented for \textbf{odd-prime ($\Fthree, \Ffive$) general non-CSS stabilizer codes} at block lengths $n \sim 120$--$260$. This paper presents \code{qdist-cert} v1.1.0, comprising: (i) the normative \code{CERT-SPEC-r4} (\code{QDCERT 2}) certificate format with six explicit verification obligations (\code{O1}--\code{O6}), basis-invariant group hashing (\code{group\_sha256}), RFC~6962 Merkle cell commitments, an exact-key degenerate-aware \code{b2} block establishing $d \ge 5$, and root-range sharding with checker attestations; (ii) a standalone ISO C++20 certificate generator (\code{src/qdist\_search.cpp}) and hash-disjoint standard-library checker (\code{src/qdist\_check.cpp}, zero shared $\ge 60$-character lines, zero local includes); and (iii) a pure-\code{Init} Lean~4.37.0 formalization of pruning-rule soundness (\code{O6}) via \code{QBnb.search\_sound} ($24/24$ standard-axiom theorems, $0$ build warnings, \code{leanchecker --fresh} verified on \code{aarch64}, single-ISA status disclosed). Dual-ISA (\code{x86\_64} == \code{aarch64}) replay produces byte-identical \code{ACCEPT\_FULL} certificates on \code{P3W6} $[[144,36,8]]_3$ ($67{,}564$ nodes, $7/7$ full-mode tamper kills), \code{P5W6} $[[144,36,8]]_5$ ($2{,}197{,}497$ nodes), and \code{C43-A} $[[172,43]]_3$ through $D = 11$ ($422{,}363{,}870$ nodes, $33{,}307$\,B certificate, $12 \le d \le 13$), while all five $D = 12$ sharded parts ($312/312$ cells, $3{,}458{,}211{,}669$ cell nodes) pass \code{ATTEST\_OK} pending final attested merge. Against published odd-prime codes with zero contradictions, \code{qdist-cert} settles $8/9$ attempted twisted-torus QDistRnd upper bounds of Halla~\cite{Halla2026twisted} as exact (including $[[64,4,11]]_3$) and certifies $9/9$ MIP values of Spencer et al.~\cite{Spencer2026qudit} exact (including degenerate $[[84,6,5]]_5$ via \code{CERT-SPEC-r4} \code{b2}). A companion dual-ISA CSS sector audit across $26$ published codes ($p \in \{3,5,7\}$, $858{,}936{,}364$ forward nodes) confirms every distance through $[[130,6,16]]_3$ and separates the Halla Table~2 and Liang--Chen Table~I(a) $[[130,6,16]]_3$ subspaces by $1{,}300$ versus $1{,}430$ uncorrectable $16$-site erasure sets. No claim is made for binary ($p = 2$) codes. \textbf{Priority is unassessed.}
 \end{abstract}
 
-\begin{epistemicbox}{Prior-Art Scope, Trusted Base Disclosure, and Dual-ISA Verification}
+\begin{epistemicbox}{Scope, Contribution Taxonomy, Prior-Art Boundary, and Verification Disclosures (Dated December~20, 2026)}
 \small
-\begin{itemize}[leftmargin=1.4em,itemsep=1.5pt,topsep=2pt]
-  \item \textbf{Binary ($p = 2$) Prior Art --- No Binary Claim:} Replayable binary stabilizer distance certificates are established prior art: \nolinkurl{github.com/05oz/certify} (canonical CNF + LRAT), QECLean~\cite{Jain2026qeclean} (Lean~4 kernel combinators), Lean-QEC~\cite{Ehatamm2026leanqec}, QEDist~\cite{Lee2026qedist}, and \texttt{hyqec} (BnB coverage + per-prune re-derivation, the closest design precedent). Binary inputs (\texttt{[[33,11,7]]\_2}) are included strictly as regression controls. \texttt{qdist-cert} is scoped exclusively to odd-prime ($\mathbb{F}_3, \mathbb{F}_5$) non-CSS stabilizer codes at $n \sim 120$--$260$ (cf.~\cite{Crick2026quditexact}; \texttt{CertBounds} handles $\mathbb{F}_q$ LRAT at $n \le 30$).
-  \item \textbf{Trusted Base Disclosure:} Obligation \texttt{O6} (pruning-rule soundness) is trusted prose (\texttt{spec/CERT-SPEC.md} \S7), not formalized in Lean. Labelled \texttt{spot} mode ($K = 16$ of $240$) is an uncertified audit only (accepting $2$ tampered certificates in testing as expected at $6.7\%$ per bad cell) and is never a certificate.
-  \item \textbf{Dual-ISA Verification:} Byte-identical cross-ISA (\texttt{x86\_64} == \texttt{aarch64}) certificate and checker outputs (\texttt{a6d1b889\ldots}), $0$ compiler warnings, $7/7$ tamper mutants rejected in full mode, and exact node-count match against the reference engine at $D = 5, 6, 7$ ($2{,}000 / 12{,}118 / 67{,}564$). Dated December~20, 2026; \textbf{priority is unassessed}.
+\begin{itemize}[leftmargin=1.3em,itemsep=1pt,topsep=1pt]
+  \item \textbf{Contribution Taxonomy:} \emph{Formalization} (\code{lean/QdistBnb/}: pure-\code{Init} Lean~4.37.0 \code{QBnb.search\_sound} closing \code{O6} relative to \code{A1}--\code{A3}); \emph{Independent Verification} (dual-ISA replayable \code{QDCERT 2} certificates for non-CSS qudit codes, Halla's $8/9$ settled QDistRnd upper bounds, and Spencer et al.'s $9/9$ MIP values); \emph{Original Discovery} (companion dual-ISA $16$-site erasure-support separation of Halla Table~2 vs.\ Liang--Chen Table~I(a) $[[130,6,16]]_3$).
+  \item \textbf{No Binary ($p = 2$) Claim:} Binary stabilizer certification is established prior art (\code{05oz/certify}~\cite{Kirtchakov2026certify}, QECLean~\cite{Jain2026qeclean}, Lean-QEC~\cite{Ehatamm2026leanqec}, QEDist~\cite{Lee2026qedist}, and \code{hyqec}~\cite{Hyqec2026bnb} as closest branch-and-bound precedent). Binary inputs appear strictly as regression controls.
+  \item \textbf{Explicit Verification Boundaries:} (1) \code{lean/QdistBnb/} was built and \code{leanchecker --fresh} audited on \code{aarch64} only (single-ISA); (2) Stage-3 \code{C43-A} $D=12$ shards \code{R00-01}--\code{R04-16} all passed \code{ATTEST\_OK} (\code{R04-16} dual-ISA), while final \code{verify attest} merge remains pending; (3) labelled \code{spot} mode is an uncertified probabilistic audit and never a certificate; (4) the companion $26$-code CSS enumerator operates on CSS pairs $(H_X, H_Z)$ rather than emitting \code{QDCERT 2} Merkle certificates. \textbf{Priority is unassessed.}
 \end{itemize}
 \end{epistemicbox}
 
-\section{Normative Verification Obligations (\texttt{CERT-SPEC-r2})}
-\label{sec:obligations}
+%======================================================================
+\section{Introduction, Problem Formulation, and Stage-0 Prior-Art Audit}
+\label{sec:intro}
+
+Determining the exact minimum distance $d$ of a quantum stabilizer code is co-NP-hard in general and remains one of the sharpest bottlenecks in modern quantum low-density parity-check (qLDPC) research. In practice, newly constructed code families are commonly published with upper bounds obtained from randomized information-set algorithms such as \code{QDistRnd}~\cite{Pryadko2022qdistrnd} or with lowest-weight values emitted by black-box mixed-integer programming (MIP) solvers without checkable unsatisfiability artifacts. When a code is claimed to achieve parameters $[[n,k,d]]_p$, two logically distinct obligations arise: exhibiting a weight-$d$ nontrivial logical operator (easy to check in $O(mn)$ arithmetic operations) and proving that \emph{no} nontrivial logical operator exists of weight $\le d - 1$ (exponentially expensive and acutely sensitive to silent indexing bugs, hash collisions, symmetry errors, or solver tolerances).
+
+Over the binary field $\Ftwo$, third-party verifiable lower-bound certification has matured rapidly along three independent tracks: canonical CNF encodings paired with LRAT unsatisfiability proofs (\code{05oz/certify}~\cite{Kirtchakov2026certify}, Lean-QEC~\cite{Ehatamm2026leanqec}), kernel-checked compositional Lean~4 code combinators (QECLean~\cite{Jain2026qeclean}), and partitioned branch-and-bound coverage certificates with independent pruning re-derivation (\code{hyqec}~\cite{Hyqec2026bnb}, alongside QEDist~\cite{Lee2026qedist}). By contrast, over odd prime fields $\Fp$ ($p \in \{3, 5\}$)---and especially for general \emph{non-CSS} stabilizer codes where $X$ and $Z$ sectors cannot be decoupled---existing exact certification tools either target qubits exclusively or are limited to small block lengths ($n \le 30$ in \code{CertBounds}~\cite{Brsanch2026certbounds}).
+
+\subsection{Symplectic Formulation Over Prime Fields}
+\label{sec:symplectic}
+
+Let $p \in \{2, 3, 5\}$ and $\Fp = \mathbb{Z}/p\mathbb{Z}$, with target scope $p \in \{3, 5\}$. A qudit Pauli operator (ignoring global phase) on $n$ sites is represented by a vector $v = (x \mid z) \in \Fp^{2n}$, where $v[q] = x_q$ and $v[n+q] = z_q$ for site index $q \in \{0, \dots, n-1\}$. The \emph{site label} at site $q$ is $(x_q, z_q) \in \Fp^2$, its \emph{support} is $\supp(v) = \{q : (x_q, z_q) \ne (0,0)\}$, and its \emph{symplectic weight} is $\wt(v) = |\supp(v)|$.
+
+Equip $\Fp^{2n}$ with the standard symplectic bilinear form
+\begin{equation}
+  \langle u, v \rangle \;=\; \sum_{q=0}^{n-1} \bigl(u_z[q]\,v_x[q] - u_x[q]\,v_z[q]\bigr) \bmod p.
+\end{equation}
+A stabilizer code is specified by an $m \times 2n$ generator matrix $H$ over $\Fp$ with rows $h_0, \dots, h_{m-1}$ satisfying the \emph{isotropy} condition $\langle h_i, h_j \rangle = 0$ for all $0 \le i, j < m$. Rows may be linearly dependent; writing $r = \operatorname{rank}_{\Fp}(H)$, the code encodes $k = n - r$ logical qudits. The \emph{syndrome map} $\syn : \Fp^{2n} \to \Fp^m$ is
+\begin{equation}
+  \syn(v)_i \;=\; \sum_{q=0}^{n-1} \bigl(h_i.x[q]\,v.z[q] - h_i.z[q]\,v.x[q]\bigr) \bmod p \qquad (0 \le i < m).
+\end{equation}
+Let $S = \rowsp_{\Fp}(H)$ be the stabilizer group and $C^\perp = \ker(\syn) = \{v \in \Fp^{2n} : \syn(v) = 0\}$ its symplectic centralizer. Isotropy implies $S \subseteq C^\perp$. Elements of $C^\perp \setminus S$ are \emph{nontrivial logical operators}, and when $k \ge 1$ the exact minimum distance is $d = \min\{\wt(v) : v \in C^\perp \setminus S\}$. A code is \emph{pure} to weight $w$ if $C^\perp$ contains no nonzero vector of weight $\le w$ (excluding low-weight stabilizers as well as logicals); otherwise it is \emph{degenerate} at weight $\le w$. General non-CSS stabilizer codes allow arbitrary isotropic rows in $\Fp^{2n}$ without assuming an $X$/$Z$ block decomposition. At each site $q$, the $p^2 - 1$ nonzero labels partition into $p + 1$ projective lines under $\Fp^\times$ scaling, canonically ordered as
+\begin{equation}
+  L_0 = (0, 1), \qquad L_1 = (1, 0), \qquad L_{1+z} = (1, z) \quad (z = 1, \dots, p - 1).
+\end{equation}
+Scaled multiples $sc \cdot L_{li}$ ($sc \in \{2, \dots, p-1\}$) follow the $p+1$ representatives in deterministic site order $a = (p+1) + li(p-2) + (sc-2)$, giving global operator index $\mathrm{op} = q(p^2 - 1) + a$.
+
+\subsection{Dated Stage-0 Prior-Art Audit (December 20, 2026)}
+\label{sec:priorart}
+
+Before designing or sealing \code{qdist-cert}, a read-only public prior-art audit was completed on December~20, 2026 across public repositories, preprints, and verification specifications. Table~\ref{tab:priorart} summarizes the landscape and explicitly delineates what is shared precedent versus what differentiates \code{qdist-cert}.
 
 \begin{table}[!htbp]
 \centering
-\caption{Verification obligations discharged by \texttt{src/qdist\_check.cpp} on \texttt{P3W6} $[[144, 36, 8]]_3$ (dual-ISA \texttt{ACCEPT\_FULL}, $240/240$ cells re-derived, $67{,}564$ nodes, byte-identical \texttt{x86}=\texttt{arm}).}
-\label{tab:obs}
+\caption{Dated (December~20, 2026) Stage-0 prior-art comparison for quantum stabilizer distance certification and estimation. Binary ($p = 2$) cases are established prior art (\code{COLLISION-ALERT}); \code{qdist-cert} makes zero claim for $p = 2$ codes and credits \code{hyqec} as its closest branch-and-bound design precedent.}
+\label{tab:priorart}
 \scriptsize
-\setlength{\tabcolsep}{4pt}
-\renewcommand{\arraystretch}{1.14}
-\begin{tabularx}{\textwidth}{@{}ll>{\raggedright\arraybackslash}X@{}}
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.11}
+\begin{tabularx}{\textwidth}{@{}P{2.45cm}P{1.2cm}P{1.5cm}P{2.6cm}P{2.45cm}Y@{}}
 \toprule
-\textbf{ID} & \textbf{Status} & \textbf{Description (from \texttt{spec/CERT-SPEC.md})} \\
+\textbf{System / Work} & \textbf{Field(s)} & \textbf{Code Class} & \textbf{Proof / Cert Mechanism} & \textbf{Trusted Base / Formal Status} & \textbf{Scope \& Scale Comparison} \\
 \midrule
-\texttt{O1} & Checker-verified & Recomputes Merkle commitment root over listed cell transcripts \\
+\code{05oz/certify}~\cite{Kirtchakov2026certify} & $\Ftwo$ & CSS \& non-CSS & Canonical CNF + LRAT unsat proofs & 4 stdlib-Python checkers; Lemma~S prose; partial code sharing & Binary state of the art: exact $d=18$ on $[[288,12,18]]_2$ (358\,MB--2.94\,GB LRAT). \\
 \rowcolor{RowShade}
-\texttt{O2} & Checker-verified & Re-derives root set ($16$) and branch cells ($240$) directly from code file \\
-\texttt{O3} & Checker-verified & Verifies block-cyclic automorphism ($m = 36$) and B2 precondition \\
+QECLean~\cite{Jain2026qeclean} & $\Ftwo$ & CSS \& non-CSS & Lean~4 + Mathlib combinators / \code{decide} & Lean~4 kernel (standard axioms; no \code{native\_decide}) & Qubit only: $[[144,12,12]]_2$, $[[360,12,24]]_2$, color codes up to $n=238{,}080$. \\
+Lean-QEC~\cite{Ehatamm2026leanqec} & $\Ftwo$ & CSS & Lean~4 in-kernel LRAT replay & Lean~4 kernel & Qubit CSS only; covers $[[90,8,10]]_2$. \\
 \rowcolor{RowShade}
-\texttt{O4} & Checker-verified & Replays every prune and branch decision across all $240/240$ cells \\
-\texttt{O5} & Checker-verified & Verifies weight-$8$ logical commutes with all $108$ rows and lies outside $S$ \\
+QEDist~\cite{Lee2026qedist} & $\Ftwo$ & Stabilizer & Exact solver / certification & Solver + verifier & Qubit stabilizer codes only. \\
+\code{hyqec}~\cite{Hyqec2026bnb} & $\Ftwo$ & Stabilizer (non-CSS) & BnB frontier entries + per-prune replay + \code{group\_sha256} & Independent checker; reductions prose (not mechanized) & \textbf{Closest BnB precedent}: 165 non-CSS qubit codes; up to $[[452,115,18]]_2$ (95\,MB). No qudit support; no sampling mode. \\
 \rowcolor{RowShade}
-\texttt{O6} & Trusted prose & Pruning-rule soundness argument (\texttt{spec/CERT-SPEC.md} \S7; not Lean-formalized) \\
+\code{CertBounds}~\cite{Brsanch2026certbounds} & $\mathbb{F}_q$ & Stabilizer & SAT / LRAT proofs & LRAT checker & Handles $\mathbb{F}_q$, but restricted to $n \le 30$. \\
+Brouwer--Zimmermann~\cite{Hernando2024bz} & $\mathbb{F}_q$ & General quantum & Information-set enumeration & Uncertified solver output & General algorithm without standalone third-party replay certificates. \\
+\rowcolor{RowShade}
+\code{QDistRnd} / \code{dist-m4ri}~\cite{Pryadko2022qdistrnd} & $\mathbb{F}_q$ / $\Ftwo$ & CSS & Randomized information-set search & Upper bound only (no lower-bound proof) & Fast heuristic upper bounds (used by Halla~\cite{Halla2026twisted}). \\
+\textbf{\code{qdist-cert} v1.1.0 (this work)} & $\Fthree, \Ffive$ ($p=2$ ctrl) & General non-CSS (plus CSS) & \code{QDCERT 2} Merkle cell transcripts + \code{b2} + attested sharding & Hash-disjoint C++20 stdlib checker; \code{O6} mechanized in pure-\code{Init} Lean~4.37.0 (rel.\ to \code{A1}--\code{A3}) & Odd-prime non-CSS at $n \sim 120$--$260$ ($33$\,KB certs at $422$\,M nodes); bundled \code{nonlccss} block; labelled uncertified \code{spot} audits. \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
+Two critical scoping adjustments emerged directly from auditing \code{hyqec}'s \code{BNB\_CERT\_SPEC} (v1.1 and v2.0-rc1) and \code{05oz/certify}:
+\begin{enumerate}[leftmargin=1.4em,itemsep=1pt,topsep=1.5pt]
+  \item \textbf{Withdrawn differentiators:} Compact per-cell certificates ($\sim 33$\,KB vs.\ hundreds of MB of LRAT) stand as a differentiator only against the SAT/LRAT route, \emph{not} against \code{hyqec}, whose per-subtree \code{TASK\_RESULT} layout is equally compact. Likewise, explicit coverage checking and checker-side re-derivation of every prune are shared good practice with \code{hyqec} as direct precedent, and \code{group\_sha256} is adopted directly with attribution to \code{hyqec}.
+  \item \textbf{Retained genuine differentiators (odd-prime only, dated December~20, 2026):} (a) odd-prime ($\Fthree, \Ffive$) general non-CSS certification at $n \sim 120$--$260$ with projective root lines, $p^2 - 1$ operator ordering, and exact-key $\Fp$ B2 completion (including degenerate $d \ge 5$ codes via \code{b2}); (b) a zero-external-dependency ISO C++20 standard-library verifier requiring no SAT solver, Python runtime, or proof assistant in the replay path; (c) mechanized pruning-rule soundness (\code{O6}) in pure-\code{Init} Lean~4.37.0; (d) bundled \code{nonlccss} structural certificates; and (e) RFC~6962 Merkle cell transcripts enabling labelled, explicitly \emph{uncertified} spot audits.
+\end{enumerate}
+
+%======================================================================
+\section{Formal Specification of \texttt{CERT-SPEC-r4} (\texttt{QDCERT 2})}
+\label{sec:spec}
+
+The normative specification \code{spec/CERT-SPEC.md} defines the ASCII certificate format \code{QDCERT 2}, the code input format \code{QDCODE 1}, the sharded part format \code{QDCELLS 1}, and the deterministic checker output protocol \code{qdist-check 1}. Revision \code{r4} strictly extends \code{r3} (preserving backward compatibility with all \code{r3} certificates) by adding the degenerate-aware \code{b2} block (\S\ref{sec:b2}), root-range sharding with checker attestations (\S\ref{sec:sharding}), and the Lean-checked status line for obligation \code{O6}.
+
+\subsection{Hash-Disjoint Architecture and Basis-Invariant Code Binding}
+\label{sec:arch}
+
+\code{qdist-cert} separates certificate generation (\code{src/qdist\_search.cpp}, SHA-256 \code{3344c3a9\ldots}) from certificate verification (\code{src/qdist\_check.cpp}, SHA-256 \code{f88b304c\ldots}). Both files compile with \code{-std=c++20 -O2 -Wall -Wextra} using solely the ISO C++20 standard library (zero third-party libraries, zero local \code{\#include "..."} headers, and zero shared lines of length $\ge 60$ characters, mechanically verified by \code{repro/verify\_all.py}). Because both files were written by a single author, this enforces \emph{source-level} rather than multi-author independence; the checker trusts only its own source code, the input code file, and the soundness theorems in \S\ref{sec:lean}.
+
+Every certificate binds the stabilizer code twice: (i) \code{code\_sha256}, the SHA-256 digest of the exact \code{QDCODE 1} bytes, pinning generator ordering; and (ii) \code{group\_sha256} (crediting \code{hyqec}~\cite{Hyqec2026bnb}), the SHA-256 digest of the canonical ASCII header \code{QDGROUP1 <p> <n> <rank>} followed by the rows of the reduced row echelon form (RREF) of $H$ over $\Fp$ (ascending pivot columns, unit pivots, zero entries above and below every pivot). Two generator matrices spanning the same stabilizer group $S$ produce identical \code{group\_sha256} digests regardless of row permutations or invertible basis changes. Upon parsing \code{QDCODE 1}, the checker rejects any non-isotropic matrix ($\langle h_i, h_j \rangle \ne 0$). Any certificate claiming a lower or upper bound requires $k = n - \operatorname{rank}_{\Fp}(H) \ge 1$; a structural \code{nonlccss}-only certificate permits $k = 0$.
+
+\subsection{Certificate Blocks, Canonical Claim Enforcement, and the \texttt{r4} \texttt{b2} Block}
+\label{sec:b2}
+
+A \code{QDCERT 2} file lists its header (\code{code\_sha256}, \code{group\_sha256}, \code{field/n/rows/rank}, \code{claim lower L upper U}) followed by optional blocks in fixed order: \code{pure}, \code{b2}, \code{bnb}, \code{logical}, and \code{nonlccss}. Under the \emph{canonical claim rule}, \code{L} must equal the maximum lower bound established by the blocks present ($2t+1$ from \code{pure}, $5$ from \code{b2}, $D+1$ from \code{bnb}, else $1$), and \code{U} must equal the verified \code{logical} weight $w$ (or \code{none}), requiring $L \le U$. The checker rejects any discrepancy, making both overstatement and silent understatement impossible.
+
+\paragraph{Type (a) \code{pure} block.} Claims that $\syn$ is injective on the ball $B_t = \{v : \wt(v) \le t\}$ of size $N = \sum_{w=0}^{t} \binom{n}{w}(p^2-1)^w$, committing to the SHA-256 digest of all $N$ lexicographically sorted $m$-byte syndromes. Because injectivity on $B_t$ rules out every nonzero vector of weight $\le 2t$ in $C^\perp$ (stabilizers included), \code{pure t 2} certifies $d \ge 5$ only for codes that are pure to weight $4$.
+
+\paragraph{Exact-key Condition B2 and Type \code{b2} block (\code{CERT-SPEC-r4} \S4A).} To handle \emph{degenerate} codes containing stabilizers of weight $\le 4$ (such as Spencer et al.'s $[[84,6,5]]_5$, which fails \code{pure t 2}), \code{CERT-SPEC-r4} introduces the standalone block \code{b2 D 4}, grounded in Condition~B2. Enumerate in canonical order: (1) all weight-$1$ projective classes $(q, a)$ with $a \in [0, p+1)$; and (2) all weight-$2$ classes $(q_1, a_1; q_2, a_2)$ with $q_1 < q_2$, $a_1 \in [0, p+1)$, and $a_2 \in [0, p^2 - 1)$. Scale every nonzero syndrome so that its lowest-index nonzero entry equals $1$; call this the \emph{canonical syndrome}. Index canonical syndromes strictly by \emph{exact} $\Fp^m$ keys (never truncated 128-bit hashes, closing a theoretical hash-collision soundness gap present in hash-keyed search prototypes).
+
+\begin{definition}[Condition B2]
+A stabilizer code $H$ over $\Fp$ satisfies \emph{Condition B2} if: (1) every enumerated vector $e$ with $\syn(e) = 0$ satisfies $e \in S$; and (2) whenever two enumerated vectors $e, e'$ have nonzero proportional syndromes $\syn(e) = \lambda \syn(e')$ ($\lambda \in \Fp^\times$), the difference $e - \lambda e'$ lies in $S$.
+\end{definition}
+
+\begin{theorem}[Degenerate-Aware \code{b2} Lower Bound, \code{CERT-SPEC-r4} \S4A]
+\label{thm:b2}
+If an isotropic stabilizer code $H$ over $\Fp$ ($k \ge 1$) satisfies Condition~B2, then every $v \in C^\perp$ with $\wt(v) \le 4$ belongs to $S$; consequently $d \ge 5$, regardless of whether $S$ contains stabilizers of weight $\le 4$.
+\end{theorem}
+
+\begin{proof}
+Let $v \in C^\perp$ satisfy $1 \le \wt(v) \le 4$. Partition $\supp(v)$ into two disjoint subsets $A, B$ with $|A| \le 2$ and $|B| \le 2$, and decompose $v = a + b$ where $\supp(a) = A$ and $\supp(b) = B$. Since $\syn(v) = 0$, linearity yields $\syn(a) = -\syn(b)$.
+\begin{itemize}[leftmargin=1.4em,itemsep=1pt,topsep=1.5pt]
+  \item \emph{Case 1 ($\syn(a) = 0$):} Then $\syn(b) = 0$ as well. Each of $a$ and $b$ is either $0$ or an $\Fp^\times$-scalar multiple of an enumerated weight-$1$ or weight-$2$ projective class $e_a, e_b$ (scaling the lowest occupied site onto its projective representative $L_{li}$). By clause (1) of Condition~B2, $e_a, e_b \in S$, hence $a, b \in S$ and $v = a + b \in S$.
+  \item \emph{Case 2 ($\syn(a) \ne 0$):} Then $\syn(b) = -\syn(a) \ne 0$. Writing $a = \alpha e_a$ and $b = \beta e_b$ with $\alpha, \beta \in \Fp^\times$ on enumerated projective representatives $e_a, e_b$ yields $\alpha \syn(e_a) + \beta \syn(e_b) = 0$, so $\syn(e_a)$ and $\syn(e_b)$ share a canonical syndrome class $c^*$ with stored minimum-weight representative $e^*$. Thus $\syn(e_a) = \lambda_a \syn(e^*)$ and $\syn(e_b) = \lambda_b \syn(e^*)$ with $\alpha \lambda_a + \beta \lambda_b \equiv 0 \pmod p$. By clause (2) checked against $e^*$, both $e_a - \lambda_a e^* \in S$ and $e_b - \lambda_b e^* \in S$, giving
+  \[
+    v \;=\; \alpha e_a + \beta e_b \;=\; \alpha(e_a - \lambda_a e^*) + \beta(e_b - \lambda_b e^*) + (\alpha\lambda_a + \beta\lambda_b)\,e^* \;\in\; S.
+  \]
+\end{itemize}
+Hence no vector in $C^\perp \setminus S$ has weight $\le 4$, establishing $d \ge 5$.
+\end{proof}
+
+During B2 enumeration, the completion table retains a minimum-weight representative $e^*$ for each canonical syndrome class (ties broken deterministically by enumeration order). In \code{qdist\_search}, option \code{b2=1} emits \code{b2 D 4} if Condition~B2 holds, or refuses emission and writes the discovered weight-$\le 4$ logical counter-witness if B2 fails.
+
+\subsection{Partitioned Branch-and-Bound Exclusion (\texttt{bnb}), Transcripts, and Merkle Commitments}
+\label{sec:bnb}
+
+For $D \ge 5$, the \code{bnb} block certifies that no nontrivial logical has weight $\le D$. It requires Condition~B2 as precondition (\code{O3}) and partitions the search space into deterministic \emph{roots} and \emph{cells}:
+\begin{enumerate}[leftmargin=1.4em,itemsep=1pt,topsep=1.5pt]
+  \item \textbf{Symmetry and Roots (\S5.2):} Under \code{sym none}, roots are $(q, li)$ for $q \in [0, n)$ and $li \in [0, p]$, excluding sites $< q$ and placing $L_{li}$ at site $q$. Under \code{sym block b} ($b \mid n$, $n_b = n/b$), roots are $(\mathrm{blk}, li)$ for $\mathrm{blk} \in [0, n_b)$ and $li \in [0, p]$, excluding sites $< \mathrm{blk}\cdot b$ and placing $L_{li}$ at site $\mathrm{blk}\cdot b$. The checker verifies directly from $H$ that the cyclic block-shift permutation $\pi(q) = \lfloor q / b \rfloor b + ((q \bmod b) + 1) \bmod b$ preserves $\rowsp_{\Fp}(H)$. Because scaling preserves weight and logicality and $\pi$ preserves $S$ and $C^\perp$, every logical whose lowest occupied block is $\mathrm{blk}$ rotates to one supported on $\mathrm{blk}\cdot b$ with projective label $L_{li}$.
+  \item \textbf{Branching, Admissibility, and Completion (\S5.3):} Let $\mathrm{maxw} = \max_o |\supp(\syn(o))|$. Two checks $r, r'$ are \emph{adjacent} if some site $q$ has nonzero $(h_r.x[q], h_r.z[q])$ and nonzero $(h_{r'}.x[q], h_{r'}.z[q])$. For remaining weight budget $\mathrm{left}$:
+  \begin{itemize}[leftmargin=1.2em,itemsep=1pt,topsep=1pt]
+    \item \emph{Greedy packing bound $P(s, \mathrm{limit})$:} scan violated checks in ascending index order; selecting a check increments $P$ and removes all adjacent checks.
+    \item \emph{Admissibility:} after applying operator $o$, a child state with syndrome $s$ is admissible iff $\mathrm{popcount}(s) \le \mathrm{maxw}\cdot(\mathrm{left}-1)$ and $P(s, \mathrm{left}-1) \le \mathrm{left}-1$.
+    \item \emph{MRV branching \& sibling blocking:} select the lowest-index violated check $ck$ minimizing the number of eligible ops (hitting $ck$, unused site, not blocked; short-circuiting at count $\le 1$). Iterate over the ascending eligible list $E$; after exploring child $o$, unapply $o$ and mark $o$ blocked for all subsequent siblings in $E$.
+    \item \emph{Zero-syndrome \& $\mathrm{left} \le 2$ completion:} if $s = 0$, verify $\mathrm{cur} \in S$ (else reject). If $\mathrm{left} \le 2$, look up the canonical class of $s$ in the B2 table; if a representative $e^*$ of weight $\le \mathrm{left}$ exists, check $\mathrm{cur} + \mu e^* \in S$ where $\syn(\mathrm{cur} + \mu e^*) = 0$.
+  \end{itemize}
+  \item \textbf{Cells, Transcripts, and RFC~6962 Merkle Root (\S5.4--\S5.5):} Each root $ri$ expands its MRV eligible list $E_{\mathrm{root}}$ of size $\mathrm{nbr}$ into $\mathrm{nbr}$ independent \emph{cells} $(ri, j)$ ($j = 0 \dots \mathrm{nbr}-1$), with $E_{\mathrm{root}}[0 \dots j-1]$ pre-blocked and $E_{\mathrm{root}}[j]$ applied. Every counted DFS node inside cell $(ri, j)$ appends a 3-byte pre-order entry $\texttt{u8(left)} \parallel \texttt{u16be}(o_{\mathrm{in}})$, hashed into the cell transcript
+  \begin{equation}
+    \mathrm{tr}_{ri,j} \;=\; \operatorname{SHA-256}\bigl(\texttt{"QDTR1"} \parallel \texttt{u32be}(ri) \parallel \texttt{u32be}(j) \parallel \mathrm{entries}\bigr).
+  \end{equation}
+  The $R$ \code{root} lines followed by the $C$ \code{cell} lines form the leaves of an RFC~6962~\cite{Laurie2013rfc6962} Merkle tree (domain prefix \code{0x00} on leaves, \code{0x01} on interior nodes, split at the largest power of two strictly less than leaf count $k$). Total nodes satisfy $T = R + \sum_{ci=0}^{C-1} \mathrm{nodes}_{ci}$.
+\end{enumerate}
+
+\subsection{Stage-3 Sharded Emission and Range Attestations (\texttt{CERT-SPEC-r4} \S5A)}
+\label{sec:sharding}
+
+At deep layers such as \code{C43-A} $D = 12$ ($3.46 \times 10^9$ nodes), monolithic single-process search and replay become operationally fragile. \code{CERT-SPEC-r4} \S5A introduces deterministic root-range sharding without altering the canonical certificate format:
+\begin{itemize}[leftmargin=1.4em,itemsep=1pt,topsep=1.5pt]
+  \item \textbf{Part emission (\code{QDCELLS 1}):} \code{qdist\_search cells <code> <out> bnb=D sym=... roots=lo:hi} emits exact \code{root} and \code{cell} lines for roots $[lo, hi)$ with global cell indices $[clo, chi)$.
+  \item \textbf{Byte-identical assembly:} \code{qdist\_search assemble} merges contiguous parts covering $[0, R)$ and $[0, C)$ into a \code{QDCERT 2} file that is byte-identical to monolithic \code{emit} (verified in dual-ISA smoke on \code{C43-A} $D = 9$: SHA-256 \code{4aec5c39\ldots} identical).
+  \item \textbf{Range attestation \& merge:} \code{qdist\_check replay <code> <part>} independently verifies isotropy, code/group hashes, symmetry, B2, branch lists, range coverage, and every cell in $[lo, hi)$, emitting an 8-line \code{qdist-check 1 attest} summary ending in \code{verdict ATTEST\_OK} with a SHA-256 \code{digest} over the LF-terminated \code{root} and \code{cell} lines. Subsequently, \code{qdist\_check verify <code> <cert> attest <a1> ...} discharges \code{O1}--\code{O3} and \code{O5} on the full certificate, verifies contiguous coverage and digest equality across all attestations, and prints \code{verdict ACCEPT\_FULL\_ATTESTED}.
+\end{itemize}
+
+\begin{remark}[Trust Boundary of Attested Merging]
+\code{ACCEPT\_FULL\_ATTESTED} is equivalent to \code{ACCEPT\_FULL} \emph{if and only if} every attestation file is an authentic output of the pinned checker binary on the stated inputs. Because attestations are unauthenticated plaintext, authenticity rests on verifiable run receipts (result, runner, and checker SHA-256s), never on attestation text alone. Any verifier not trusting external receipts may re-run \code{qdist\_check replay} on selected ranges or \code{verify full} on the assembled certificate.
+\end{remark}
+
+\subsection{Normative Obligations \texttt{O1}--\texttt{O6}, Additional Blocks, and Checking Modes}
+\label{sec:obligations}
+
+A Merkle root establishes only \emph{integrity} (\code{O1}): that the listed cells match the prover's commitment. It proves neither that the cells cover the search space nor that any pruning step inside a cell was valid. \code{CERT-SPEC-r4} \S6A therefore mandates six independent verification obligations, printed line by line by \code{qdist\_check} and summarized in Table~\ref{tab:obligations}.
+
+\begin{table}[!htbp]
+\centering
+\caption{Normative soundness obligations (\code{CERT-SPEC-r4} \S6A) discharged by \code{src/qdist\_check.cpp} from the code file alone across checking modes.}
+\label{tab:obligations}
+\scriptsize
+\setlength{\tabcolsep}{3.8pt}
+\renewcommand{\arraystretch}{1.11}
+\begin{tabularx}{\textwidth}{@{}llYll@{}}
+\toprule
+\textbf{ID} & \textbf{Obligation} & \textbf{Independent Discharge Mechanism} & \textbf{\code{full} / \code{attest}} & \textbf{\code{spot} ($K$ cells)} \\
+\midrule
+\code{O1} & Integrity & Recompute RFC~6962 Merkle root over \code{root} and \code{cell} lines & Complete & Complete \\
+\rowcolor{RowShade}
+\code{O2} & Coverage & Verify automorphism $\pi(S) \subseteq S$; re-derive all $R$ roots, MRV checks, and branch lists $E_{\mathrm{root}}$ from $H$ & Complete ($R/R$) & Complete ($R/R$) \\
+\code{O3} & B2 precondition & Recompute exact-key weight-1 and weight-2 canonical syndrome classes & Complete & Complete \\
+\rowcolor{RowShade}
+\code{O4} & Prune validity & Replay cells with checker's own engine; match exact \code{nodes} and \code{tr} & All $C$ cells & $K$ cells only (probabilistic) \\
+\code{O5} & Witness & Verify $\wt(v) = w$, $\syn(v) = 0$, and $v \notin \rowsp_{\Fp}(H)$ & Complete & Complete \\
+\rowcolor{RowShade}
+\code{O6} & Rule soundness & Mechanized in pure-\code{Init} Lean~4.37.0 (\code{QBnb.search\_sound}) relative to \code{A1}--\code{A3} & Lean + prose (\S\ref{sec:lean}) & Lean + prose (\S\ref{sec:lean}) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Spot mode disclosure (\S6.4).} In \code{verify <code> <cert> spot <K> <seed>}, the checker draws $K$ distinct cell indices from $\operatorname{SHA-256}(\texttt{"QDSPOT1"} \parallel \mathrm{merkle\_bytes} \parallel \texttt{u64be(seed)} \parallel \texttt{u32be}(c)) \bmod C$ (leading 8 bytes big-endian, deduplicated) and replays only those $K$ cells, emitting \code{ACCEPT\_SPOT}. If a fraction $f$ of cells are invalid, the probability of missing every bad cell is at most $(1 - f)^K$. The seed must be selected by the verifier after receiving \code{merkle}; \code{ACCEPT\_SPOT} is strictly an audit and never certifies a lower bound.
+
+\paragraph{Additional blocks (\code{nonlccss}, \code{logical}, Type-e Lean emission).} The \code{nonlccss} block (\S8) certifies that a stabilizer group $S$ is not locally-Clifford equivalent to any CSS code by exhibiting a site $q$ and three pairs $(u_i, v_i) \in S^2$ with $\supp(u_i) \cap \supp(v_i) = \{q\}$ whose site-$q$ labels lie on pairwise distinct projective lines (nonzero $2 \times 2$ determinants over $\Fp$), invoking the pure-\code{Init} Lean obstruction \code{non\_lc\_css}~\cite{Crick2026quditexact}. The \code{logical} block (\S9) certifies $d \le w$ by checking $\wt(v)=w$, $\syn(v)=0$, and $v \notin S$. Finally, for full-row-rank \code{pure t 2} certificates with $p \in \{3, 5\}$ and $p^m \le 2^{20}$, \S10 specifies a Type-(e) emitter (\code{QdistCert}) producing a standalone pure-\code{Init} Lean~4.37.0 kernel proof \code{QCert.exactCertificate} (verified dual-ISA on \code{Golay11\_GF3} $[[11,1,5]]_3$: $9/9$ standard axioms, identical \code{pp.all} digest \code{b228613c13220368}, \code{leanchecker --fresh} exit $0$ on both ISAs).
+
+%======================================================================
+\section{Pure-\texttt{Init} Lean~4.37.0 Formalization of Obligation \texttt{O6} (\texttt{QBnb.search\_sound})}
+\label{sec:lean}
+
+In \code{qdist-cert} v1.0.0~\cite{Crick2026qdistcertv1}, obligation \code{O6}---that the branch-and-bound pruning rules themselves cannot discard a valid minimum-weight logical---rested entirely on prose. Version~1.1.0 ships the pure-\code{Init} Lean~4.37.0 package \code{lean/QdistBnb/} (\code{QdistBnb.lean}, 487 lines, SHA-256 \code{9f1e786b\ldots}; \code{QdistBnbProbe.lean}, 37 lines, \code{3214e551\ldots}; \code{Audit.lean}, \code{6a40e281\ldots}), with zero Mathlib dependencies and zero \code{sorry}, \code{admit}, \code{axiom}, \code{native\_decide}, or \code{unsafe} declarations.
+
+\subsection{Abstract Search Model and Explicit Hypotheses (\texttt{A1}--\texttt{A3})}
+\label{sec:lean_model}
+
+To keep the proof clean, self-contained, and independent of bit-level C++ representations, \code{QdistBnb.lean} formalizes an abstract instance \code{QBnb.Model Op} parameterized by a site-operator type \code{Op} with \code{[DecidableEq Op]}:
+\begin{itemize}[leftmargin=1.4em,itemsep=1pt,topsep=1.5pt]
+  \item Parameters: field modulus \code{p : Nat}, check count \code{m : Nat}, finite operator list \code{ops : List Op}, site projection \code{site : Op -> Nat}, syndrome contribution \code{eff : Op -> Nat -> Nat}, degree bound \code{maxw : Nat}, packing oracle \code{pack : (Nat -> Nat) -> List Nat}, and check selector \code{choose : (Nat -> Nat) -> List Nat -> List Op -> Nat}.
+  \item \textbf{Per-instance obligations (\code{A3}, embedded as \code{Model} proof fields):}
+  \begin{align}
+    \texttt{maxw\_ok} &: \forall o \in \texttt{ops},\; \bigl|\{c < m : \texttt{eff}\;o\;c \bmod p \ne 0\}\bigr| \le \texttt{maxw}, \\
+    \texttt{pack\_ok} &: \forall s,\; \bigl(\forall c \in \texttt{pack}\;s,\; c < m \land s\;c \bmod p \ne 0\bigr) \nonumber \\
+      &\quad \land\; \operatorname{Pairwise}_{\texttt{pack}\;s}\bigl(\lambda a\,b.\, \forall o \in \texttt{ops},\, \neg(\texttt{eff}\;o\;a \bmod p \ne 0 \nonumber \\
+      &\qquad\qquad\qquad\qquad\qquad\quad \land\; \texttt{eff}\;o\;b \bmod p \ne 0)\bigr), \\
+    \texttt{choose\_ok} &: \forall s\;\texttt{used}\;\texttt{blk},\; (\exists c < m,\; s\;c \bmod p \ne 0) \;\to\; \nonumber \\
+      &\qquad \texttt{choose}\;s\;\texttt{used}\;\texttt{blk} < m \;\land\; s(\texttt{choose}\;s\;\texttt{used}\;\texttt{blk}) \bmod p \ne 0.
+  \end{align}
+\end{itemize}
+Note that the C++ checker's check-adjacency relation (``share a site in $H$'') is strictly stronger than sharing an operator in \code{ops}, so any pairwise non-adjacent packing computed by \code{qdist\_check.cpp} satisfies \code{pack\_ok} by construction.
+
+Given a current syndrome $s : \mathbb{N} \to \mathbb{N}$, used-site list \code{used}, blocked-op list \code{blk}, and partial operator list \code{cur}, define the cumulative syndrome $\texttt{tot}\;M\;xs\;c = \sum_{o \in xs} \texttt{eff}\;o\;c$ and the four core predicates:
+\begin{align}
+  \texttt{Completes}\;M\;s\;\texttt{used}\;\texttt{blk}\;xs &\;\equiv\; \bigl(\forall o \in xs,\; o \in M.\texttt{ops} \land M.\texttt{site}\;o \notin \texttt{used} \land o \notin \texttt{blk}\bigr) \nonumber \\
+  &\quad \land\; \operatorname{Pairwise}_{xs}\bigl(\lambda a\,b.\, M.\texttt{site}\;a \ne M.\texttt{site}\;b\bigr) \nonumber \\
+  &\quad \land\; \bigl(\forall c < M.m,\; (s\;c + \texttt{tot}\;M\;xs\;c) \bmod M.p = 0\bigr), \\
+  \texttt{Irreducible}\;M\;s\;xs &\;\equiv\; \forall ys,\; \operatorname{Pairwise}_{ys}(\ne) \to (\forall o \in ys,\; o \in xs) \to |ys| < |xs| \nonumber \\
+  &\quad \to\; \neg\bigl(\forall c < M.m,\; (s\;c + \texttt{tot}\;M\;ys\;c) \bmod M.p = 0\bigr), \\
+  \texttt{CompSound}\;M\;\texttt{stab}\;\texttt{comp}\;(\texttt{A1}) &\;\equiv\; \forall s\;\texttt{cur}\;l\;\texttt{used}\;\texttt{blk},\; l \le 2 \to \texttt{comp}\;s\;\texttt{cur}\;l = \texttt{true} \nonumber \\
+  &\quad \to\; \forall xs,\; \texttt{Completes}\;M\;s\;\texttt{used}\;\texttt{blk}\;xs \to |xs| \le l \nonumber \\
+  &\quad \to\; \texttt{stab}(xs \mathbin{+\!+} \texttt{cur}) = \texttt{true}, \\
+  \texttt{StabPerm}\;\texttt{stab}\;(\texttt{A2}) &\;\equiv\; \forall a\;b : \texttt{List Op},\; a.\texttt{Perm}\;b \to \texttt{stab}\;a = \texttt{stab}\;b.
+\end{align}
+
+The recursive Boolean function \code{QBnb.search} mirrors \code{CERT-SPEC-r4} \S5.3: at budget $l \in \{0, 1, 2\}$, it returns \code{comp s cur l} when \code{violated M s} is true and \code{stab cur} otherwise; at budget $l + 3$, if \code{violated M s} is false it returns \code{stab cur}, and otherwise it invokes the sibling loop \code{branch} over \code{eligible M s used blk (M.choose s used blk)}, prepending each previously explored sibling \code{o} to \code{blk}, checking \code{admissible M (applyOp M s o) (l + 2)} (the conjunction of \code{viol M s' <= M.maxw * (l + 2)} and \code{(M.pack s').length <= l + 2}), and recursing with budget $l + 2$ when admissible (or returning \code{true} when pruned).
+
+\subsection{Main Theorem (\texttt{QBnb.search\_sound}) and Rule-by-Rule Proof Architecture}
+\label{sec:lean_thm}
+
+\begin{theorem}[\code{QBnb.search\_sound}, verified in \code{lean/QdistBnb/QdistBnb.lean}]
+\label{thm:search_sound}
+For any \code{M : Model Op}, stabilizer classifier \code{stab : List Op -> Bool} satisfying \code{A2} (\code{StabPerm stab}), and completion oracle \code{comp} satisfying \code{A1} (\code{CompSound M stab comp}):
+\begin{align*}
+  &\forall\, l\;s\;\texttt{used}\;\texttt{blk}\;\texttt{cur},\;\;
+  \texttt{search}\;M\;\texttt{stab}\;\texttt{comp}\;l\;s\;\texttt{used}\;\texttt{blk}\;\texttt{cur} = \texttt{true} \\
+  &\qquad \implies\;
+  \forall xs,\; \texttt{Completes}\;M\;s\;\texttt{used}\;\texttt{blk}\;xs \to |xs| \le l \to \texttt{Irreducible}\;M\;s\;xs \to \texttt{stab}(xs \mathbin{+\!+} \texttt{cur}) = \texttt{true}.
+\end{align*}
+\end{theorem}
+
+The Lean kernel proof composes five modular rule layers by structural recursion on the remaining weight budget $l$:
+\begin{enumerate}[leftmargin=1.4em,itemsep=1pt,topsep=1.5pt]
+  \item \textbf{R1 (Branching exhaustiveness):} \code{tot\_mod\_zero} and \code{exists\_hit} establish that if $s(c) \bmod p \ne 0$ and $(s(c) + \texttt{tot}\;M\;xs\;c) \bmod p = 0$, then some $o \in xs$ satisfies $\texttt{eff}\;o\;c \bmod p \ne 0$. Combined with \code{M.choose\_ok} and \code{Completes}, this places $o$ inside \code{eligible M s used blk (M.choose s used blk)}.
+  \item \textbf{R2 (Popcount lower bound):} \code{cnt\_or}, \code{cnt\_mono}, and \code{cnt\_hitBy} bound the count of checks hit by at least one operator in $xs$ by $\texttt{maxw} \cdot |xs|$; since every violated check is hit by \code{R1}, \code{popcount\_bound} yields $\texttt{viol}\;M\;s \le M.\texttt{maxw} \cdot |xs|$.
+  \item \textbf{R3 (Packing lower bound):} Using leftmost deletion \code{del} and its length/membership lemmas (\code{length\_del}, \code{mem\_of\_mem\_del}, \code{mem\_del\_of\_ne}), \code{packing\_bound} establishes by induction on any pairwise non-adjacent violated check list $K$ that $|K| \le |xs|$: each check $c \in K$ requires an operator $o \in xs$ that cannot hit any remaining check in $K \setminus \{c\}$, allowing deletion of $o$ and an inductive call on \code{del o xs}.
+  \item \textbf{R4 (Sibling blocking partition):} Given $o \in E \cap xs$, \code{leftmost\_hit} decomposes the eligible branch list as $E = \texttt{pre} \mathbin{+\!+} a :: \texttt{post}$ where $a \in xs$ and no element of \code{pre} belongs to $xs$. Lemma \code{branch\_mem} then extracts acceptance of the sibling branch at $a$ with updated blocked list $\texttt{pre.reverse} \mathbin{+\!+} \texttt{blk}$, which remains disjoint from \code{del a xs}. Distinctness of sites (\code{site\_ne\_of\_mem\_del}) preserves \code{Completes} on \code{del a xs}, while \code{perm\_middle2} and \code{perm\_del\_append} give $(\texttt{del}\;a\;xs \mathbin{+\!+} a :: \texttt{cur}).\texttt{Perm}(xs \mathbin{+\!+} \texttt{cur})$, transferring \code{stab} across the recursion via \code{A2}.
+  \item \textbf{Zero-syndrome stop, base cases, and irreducibility preservation:} \code{zero\_case} shows that if \code{violated M s = false} and \code{Irreducible M s xs}, then $xs = []$ (otherwise the empty proper sub-collection $ys = []$ would contradict irreducibility), reducing the goal immediately to \code{stab cur = true}. \code{small\_case} dispatches $l \in \{0, 1, 2\}$ via \code{zero\_case} and \code{A1}. In the inductive step $l + 3$, irreducibility of \code{del a xs} under \code{applyOp M s a} follows directly from irreducibility of $xs$ under $s$ by prepending $a$ to any hypothetical shorter cancelling sub-collection $ys$.
+\end{enumerate}
+
+\subsection{Non-Vacuity Probe, Axiom Audit, and Outside-Lean Boundary}
+\label{sec:lean_audit}
+
+To confirm that the hypotheses of Theorem~\ref{thm:search_sound} are jointly satisfiable, \code{QdistBnbProbe.lean} constructs a concrete instance \code{QBnbProbe.tiny : Model Nat} ($p=2$, $m=1$, \code{ops = [0]}, \code{maxw = 1}, \code{pack = fun \_ => []}, \code{choose = 0}), discharges every \code{A3} field by proof, and instantiates \code{search\_sound} as \code{QBnbProbe.tiny\_sound}.
+
+\begin{table}[!htbp]
+\centering
+\caption{Verification audit of \code{lean/QdistBnb/} (Lean~4.37.0, pure \code{Init}, zero Mathlib, zero \code{sorry}, \code{axiom}, \code{native\_decide}, or \code{unsafe}). Single-ISA (\code{aarch64}) build status is explicitly disclosed.}
+\label{tab:lean_audit}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.11}
+\begin{tabularx}{\textwidth}{@{}P{3.3cm}P{2.35cm}Y@{}}
+\toprule
+\textbf{Audit Gate} & \textbf{Result} & \textbf{Exact Receipt Quantities} \\
+\midrule
+Static source scan & \textbf{PASS} & Imports \code{Init} and own modules only; $0$ forbidden tokens across \code{QdistBnb.lean} \& \code{QdistBnbProbe.lean}. \\
+\rowcolor{RowShade}
+\code{lake build} & \textbf{PASS} (rc $0$) & $0$ errors, \textbf{$0$ warnings} (all $9$ build jobs, $0.84$\,s on \code{aarch64}). \\
+\code{\#print axioms} (\code{Audit.lean}) & \textbf{PASS} ($24/24$) & $12$ theorems $\{\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}\}$; $10$ $\{\texttt{propext}\}$; $1$ $\{\texttt{propext}, \texttt{Quot.sound}\}$ (\code{leftmost\_hit}); $1$ axiom-free (\code{perm\_middle2}). \\
+\rowcolor{RowShade}
+\code{pp.all} statement freeze & \textbf{PASS} & SHA-256 \code{1a47805b0e880c57\ldots} ($1{,}603$ bytes covering \code{QBnb.search\_sound} \& \code{QBnbProbe.tiny\_sound}). \\
+\code{leanchecker --fresh} & \textbf{PASS} (rc $0$) & \code{QdistBnb} ($24.67$\,s, rc $0$) and \code{QdistBnbProbe} ($24.61$\,s, rc $0$). \\
+\rowcolor{RowShade}
+Architecture coverage & \textbf{Single-ISA} & Verified on \code{aarch64} (\code{lean-4.37.0-linux\_aarch64}); \code{x86\_64} Lean build not run for \code{QdistBnb}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Explicit outside-Lean boundary.} Four links connecting \code{QBnb.search\_sound} to the concrete C++ checker remain prose rather than Lean theorems: (1) symmetry and projective scaling root reduction (\code{CERT-SPEC-r4} \S5.2, though the automorphism itself is checked computationally under \code{O2}); (2) the linear-algebraic fact that a minimum-weight logical yields an \code{Irreducible} completion (a proper cancelling sub-collection or its complement would otherwise form a strictly smaller logical); (3) the implication $\text{Condition~B2} \implies \texttt{CompSound}$ (\code{A1}, established in prose in Theorem~\ref{thm:b2}); and (4) implementation correspondence between \code{src/qdist\_check.cpp} and \code{QBnb.search}, which rests on engineering evidence: two hash-disjoint C++20 implementations agree node-for-node and transcript-for-transcript across all tested instances and match the independent reference engine node counts identically.
+
+%======================================================================
+\section{Experimental Verification, Benchmarks, and Published-Code Settlements}
+\label{sec:results}
+
+Every quantitative claim in this section is drawn from deterministic verification runs executed on \code{x86\_64} and \code{aarch64} hosts (Ubuntu~24.04, \code{g++ 13.3.0}, portable \code{-std=c++20 -O2} builds with zero warnings). Cross-ISA parity checks require byte-identical certificates, byte-identical \code{qdist\_check} outputs, and identical SHA-256 digests across both architectures.
+
+\subsection{Smoke Suite, Controls, and Tamper Mutant Matrix}
+\label{sec:smoke}
+
+The baseline verification suite exercises four codes under dual-ISA execution (\code{cross\_isa.digest = a6d1b889\ldots}, byte-identical on \code{x86\_64} and \code{aarch64}):
+\begin{itemize}[leftmargin=1.4em,itemsep=1pt,topsep=1.5pt]
+  \item \textbf{Target \code{P3W6} $[[144,36,8]]_3$ ($\Fthree$, non-CSS):} Partitioned BnB exclusion to $D = 7$ under verified cyclic block symmetry \code{sym block 36} ($16$ roots, $240$ cells, $67{,}564$ total nodes, weight-$8$ logical witness) yields \code{ACCEPT\_FULL} with certificate SHA-256 \code{8297f5f0\ldots} and checker output SHA-256 \code{9c5a0869\ldots} on both ISAs. Across layers $D = 5, 6, 7$, \code{qdist\_search} matches the independent reference packing-BnB engine to the exact node ($2{,}000 / 12{,}118 / 67{,}564$). (For \code{P3W6}, no singleton-overlap \code{nonlccss} triple exists among generator rows; its non-LC-CSS status rests on the separate endomorphism obstruction~\cite{Crick2026quditexact}.)
+  \item \textbf{Controls:} (i) \code{[[33,11,7]]\_2} (binary regression control only; \code{pure t 3} ball $152{,}164$ plus \code{bnb D 6}, $99$ roots, $1{,}500$ cells, $490{,}444$ total nodes, \code{ACCEPT\_FULL}); (ii) \code{Golay11\_GF3} $[[11,1,5]]_3$ (\code{pure t 2} ball $3{,}609$, weight-$5$ witness, \code{ACCEPT\_FULL}, plus dual-ISA Lean \code{QCert.exactCertificate} control); and (iii) \code{C121} antipodal $\Fthree$ ($n = 121$, $\operatorname{rank} = 111$, $k = 10$, \code{nonlccss ok site 0}, \code{ACCEPT\_FULL}).
+  \item \textbf{Basis-order invariance:} Permuting generator rows preserves \code{group\_sha256} (\code{7879ec25\ldots}) identically on both ISAs while altering \code{code\_sha256}; tampering \code{group\_sha256} triggers \code{REJECT group\_hash\_mismatch}.
+\end{itemize}
+
+\begin{table}[!htbp]
+\centering
+\caption{Negative-control and tamper-mutant rejection matrix (all verified byte-identically on \code{x86\_64} and \code{aarch64}). Full-mode and attestation verification reject $100\%$ of tampered inputs ($7/7$ smoke mutants, $4/4$ Stage-3 attestation tampers, $1/1$ forged \code{b2}, $1/1$ group hash tamper). Labelled \code{spot} mode ($K=16$ of $240$) accepted \code{M2} and \code{M6b} as theoretically predicted ($16/240 = 6.67\%$ single-cell catch rate).}
+\label{tab:mutants}
+\scriptsize
+\setlength{\tabcolsep}{3.6pt}
+\renewcommand{\arraystretch}{1.11}
+\begin{tabularx}{\textwidth}{@{}P{2.55cm}YP{4.35cm}P{1.9cm}@{}}
+\toprule
+\textbf{Mutant / Control} & \textbf{Perturbation Applied} & \textbf{Full / Replay Verdict (\code{x86} == \code{arm})} & \textbf{Spot ($K=16$)} \\
+\midrule
+\code{M1\_dropped\_cell} & Omit one cell line from \code{P3W6} cert & \code{REJECT bnb\_cell\_count} & --- \\
+\rowcolor{RowShade}
+\code{M2\_edited\_nodes} & Alter node count of cell $69$ & \code{REJECT bnb\_cell\_nodes\_mismatch\_69} & \code{ACCEPT\_SPOT} \\
+\code{M3\_witness\_off1} & Flip one coordinate of weight-$8$ logical & \code{REJECT logical\_not\_commuting} & --- \\
+\rowcolor{RowShade}
+\code{M4\_stab\_as\_log} & Supply stabilizer row as logical witness & \code{REJECT logical\_in\_stabilizer} & --- \\
+\code{M5\_lccss\_nonlc} & Submit LC-CSS triple as \code{nonlccss} & \code{REJECT nonlccss\_not\_apart} & --- \\
+\rowcolor{RowShade}
+\code{M6a\_leaf\_stale} & Swap leaf without recomputing Merkle root & \code{REJECT bnb\_merkle\_mismatch} & --- \\
+\code{M6b\_leaf\_newroot} & Swap leaf and recompute valid Merkle root & \code{REJECT bnb\_cell\_transcript\_mismatch\_0} & \code{ACCEPT\_SPOT} \\
+\rowcolor{RowShade}
+\code{A1\_missing\_range} & Drop one shard attestation in Stage-3 merge & \code{REJECT attest\_coverage} & --- \\
+\code{A2\_digest\_altered} & Perturb attestation SHA-256 digest & \code{REJECT attest\_digest\_mismatch} & --- \\
+\rowcolor{RowShade}
+\code{A3\_wrong\_code} & Present attestation from another code file & \code{REJECT attest\_mismatch} & --- \\
+\code{A4\_part\_node\_edit} & Alter node count inside \code{QDCELLS 1} part & \code{REJECT bnb\_cell\_nodes\_mismatch\_267} & --- \\
+\rowcolor{RowShade}
+\code{G1\_group\_tamper} & Alter \code{group\_sha256} header line & \code{REJECT group\_hash\_mismatch} & --- \\
+\code{B2\_forged\_d2} & Forge \code{b2 D 4} on $d=2$ control (\code{S3\_35}) & \code{REJECT b2\_low\_weight\_logical} & --- \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Table~\ref{tab:mutants} illustrates both the strength of full replay and the exact boundary of \code{spot} mode. Mutant \code{M6b} demonstrates why \code{O1} (integrity) alone is vacuous: even when an adversary recomputes a completely consistent RFC~6962 Merkle root over a forged leaf, \code{O4} replay catches the cell transcript mismatch deterministically. Conversely, when \code{spot} mode replays only $K = 16$ of $240$ cells, a single corrupted cell escapes detection with probability $224/240 = 93.33\%$, explaining why \code{M2} and \code{M6b} received \code{ACCEPT\_SPOT} and reinforcing the normative rule that \code{spot} mode is never a distance certificate.
+
+\subsection{Stage-2 Scaling (\texttt{C43-A} \texorpdfstring{$D=5\dots 11$}{D=5..11}, \texttt{P5W6}) and Stage-3 Sharded Progress (\texorpdfstring{$D=12$}{D=12})}
+\label{sec:stage2}
+
+To test \code{qdist-cert} at practical non-CSS qLDPC scale, Stage~2 ran monolithic dual-ISA emission and full replay across layers $D = 5$ through $D = 11$ of the $\Fthree$ non-CSS code \code{C43-A} $[[172, 43]]_3$ (\code{sym block 43}, $16$ roots, $312$ cells, weight-$13$ logical witness) and $D = 7$ of the $\Ffive$ non-CSS code \code{P5W6} $[[144, 36, 8]]_5$ (Table~\ref{tab:stage2}). Every certificate and checker output was byte-identical across \code{x86\_64} and \code{aarch64} (cross-ISA digests \code{66f321dc\ldots} for smoke layers and \code{be6cca26\ldots} for $D = 10, 11$).
+
+\begin{table}[!htbp]
+\centering
+\caption{Stage-2 dual-ISA (\code{x86\_64} == \code{aarch64}) monolithic \code{ACCEPT\_FULL} scaling on \code{C43-A} $[[172,43]]_3$ ($D = 5 \dots 11$, establishing certificate-checked $12 \le d \le 13$) and \code{P5W6} $[[144,36,8]]_5$ (exact). Every \code{C43-A} node total equals the independent reference engine to the exact node. Total Stage-2 single-thread CPU across five rows: $1.351$\,CPU-h.}
+\label{tab:stage2}
+\scriptsize
+\setlength{\tabcolsep}{3.6pt}
+\renewcommand{\arraystretch}{1.11}
+\begin{tabularx}{\textwidth}{@{}lrrrrrrP{1.95cm}Y@{}}
+\toprule
+\textbf{Layer} & \textbf{Total Nodes} & \textbf{x86 Emit (s)} & \textbf{x86 Check (s)} & \textbf{arm Emit (s)} & \textbf{arm Check (s)} & \textbf{Cert (B)} & \textbf{Cert SHA-256} & \textbf{Certified Claim} \\
+\midrule
+\code{C43A\_D5} & $3{,}334$ & $1.06$ & $1.40$ & $0.59$ & $0.76$ & $32{,}034$ & \code{69cac5d0\ldots} & $6 \le d \le 13$ \\
+\rowcolor{RowShade}
+\code{C43A\_D6} & $21{,}471$ & $1.05$ & $1.46$ & $0.62$ & $0.81$ & $32{,}191$ & \code{d35b8011\ldots} & $7 \le d \le 13$ \\
+\code{C43A\_D7} & $128{,}325$ & $1.30$ & $1.74$ & $0.71$ & $0.94$ & $32{,}410$ & \code{79c52d68\ldots} & $8 \le d \le 13$ \\
+\rowcolor{RowShade}
+\code{C43A\_D8} & $978{,}218$ & $2.63$ & $4.60$ & $1.55$ & $2.49$ & $32{,}616$ & \code{29e23190\ldots} & $9 \le d \le 13$ \\
+\code{C43A\_D9} & $7{,}386{,}290$ & $13.46$ & $27.86$ & $8.21$ & $15.10$ & $32{,}815$ & \code{4aec5c39\ldots} & $10 \le d \le 13$ \\
+\rowcolor{RowShade}
+\code{C43A\_D10} & $54{,}657{,}441$ & $98.09$ & $210.92$ & $59.41$ & $101.80$ & $33{,}055$ & \code{99b2c8d6\ldots} & $11 \le d \le 13$ \\
+\code{C43A\_D11} & $422{,}363{,}870$ & $793.38$ & $1{,}721.45$ & $504.36$ & $941.58$ & $33{,}307$ & \code{ccc786ec\ldots} & $12 \le d \le 13$ \\
+\rowcolor{RowShade}
+\code{P5W6\_D7} & $2{,}197{,}497$ & $7.57$ & $9.76$ & $4.21$ & $5.46$ & $121{,}697$ & \code{95d38686\ldots} & $d = 8$ (exact) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+As the \code{C43-A} search tree expands by a factor of $126{,}684\times$ from $D = 5$ ($3{,}334$ nodes) to $D = 11$ ($422{,}363{,}870$ nodes), certificate size grows by only $+1{,}273$ bytes ($+3.97\%$, from $32{,}034$\,B to $33{,}307$\,B), because cell count ($312$) is fixed by the root-level MRV partition and only decimal node counts widen. At $D = 11$, single-thread throughput reaches $532{,}358$ nodes/s (search) and $245{,}353$ nodes/s (check) on \code{x86\_64}, and $837{,}420$ nodes/s (search) and $448{,}571$ nodes/s (check) on \code{aarch64} (with checker replay roughly $1.87\times$--$2.17\times$ slower than search due to transcript hashing and conservative invariant checks, matching the cost profile noted by \code{hyqec} and \code{05oz/certify}). On the same budget cap, \code{P3W8} $[[140,35,12]]_3$ at $D = 10$ was deferred (projected $\sim 4.1$\,CPU-h).
+
+\begin{table}[!htbp]
+\centering
+\caption{Stage-3 sharded \code{CERT-SPEC-r4} \S5A emission and \code{qdist\_check replay} attestations for \code{C43-A} $[[172,43]]_3$ at $D = 12$ (\code{sym block 43}, $16$ roots, $312$ cells; code SHA-256 \code{abfb8208\ldots}, group SHA-256 \code{baef17d6\ldots}). All five shards passed \code{ATTEST\_OK} matching pre-registered reference counts to the exact node; final \code{verify attest} merge (\code{ACCEPT\_FULL\_ATTESTED}) is pending execution.}
+\label{tab:stage3}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.11}
+\begin{tabularx}{\textwidth}{@{}llllrrrY@{}}
+\toprule
+\textbf{Shard} & \textbf{Roots} & \textbf{Cells} & \textbf{ISA Verified} & \textbf{Replayed Nodes} & \textbf{Wall (s)} & \textbf{Part SHA-256} & \textbf{Attestation Verdict / Digest} \\
+\midrule
+\code{R00-01} & $[0,1)$ & $[0,42)$ & \code{aarch64} & $946{,}247{,}598$ & $3{,}160.07$ & \code{c85e3b8b\ldots} & \code{ATTEST\_OK} (\code{a17a4164\ldots}) \\
+\rowcolor{RowShade}
+\code{R01-02} & $[1,2)$ & $[42,84)$ & \code{aarch64} & $884{,}867{,}640$ & $2{,}932.83$ & \code{2ad4cfe8\ldots} & \code{ATTEST\_OK} (\code{64a4cb27\ldots}) \\
+\code{R02-03} & $[2,3)$ & $[84,126)$ & \code{aarch64} & $822{,}931{,}336$ & $2{,}797.79$ & \code{7176510b\ldots} & \code{ATTEST\_OK} (\code{22d9c446\ldots}) \\
+\rowcolor{RowShade}
+\code{R03-04} & $[3,4)$ & $[126,168)$ & \code{aarch64} & $701{,}916{,}848$ & $2{,}344.05$ & \code{cdf2a8ac\ldots} & \code{ATTEST\_OK} (\code{5a3e6bde\ldots}) \\
+\code{R04-16} & $[4,16)$ & $[168,312)$ & \textbf{Dual-ISA} & $102{,}248{,}247$ & $279.63$ / $560.32$ & \code{3c11e980\ldots} & \code{ATTEST\_OK} (\code{3f924aae\ldots}, \code{x86}=\code{arm}) \\
+\midrule
+\textbf{Sum} & $[0,16)$ & $312/312$ & 1 dual / 4 arm & $3{,}458{,}211{,}669$ & --- & --- & $+16$ roots $= 3{,}458{,}211{,}685$; \textbf{merge pending} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Table~\ref{tab:stage3} reports Stage-3 sharded progress on \code{C43-A} $D = 12$. All five root-range shards covering every cell ($312/312$) passed \code{ATTEST\_OK}, with \code{R04-16} verified byte-identically on both ISAs (cross-ISA digest \code{65d478a2\ldots}, part size $15{,}216$\,B, \code{arm} $88.17$\,s emit + $187.40$\,s replay; \code{x86} $161.80$\,s emit + $389.20$\,s replay) and every shard matching the pre-registered reference count to the exact node. Because the final assembly and \code{verify ... attest} merge row has not yet been executed, the fully merged dual-ISA \code{ACCEPT\_FULL} claim for \code{C43-A} in this release remains $12 \le d \le 13$, with $D = 12$ exactness ($d = 13$) pending final attested merge.
+
+\subsection{Dual-ISA Certification of Published Qudit Codes (Halla and Spencer et al.)}
+\label{sec:published}
+
+To evaluate \code{qdist-cert} on independently constructed external codes, we rebuilt three published families from their public specifications and checked every certificate byte-identically on \code{x86\_64} and \code{aarch64} using the unchanged hash-disjoint checker (zero contradictions across all rows; Table~\ref{tab:published}):
+\begin{enumerate}[leftmargin=1.4em,itemsep=1pt,topsep=1.5pt]
+  \item \textbf{M.~Halla's twisted-torus qudit codes~\cite{Halla2026twisted}:} Rebuilt from the public MIT repository (\code{commit d1e65b9}), reproducing $n$, $k$, and check weight~$6$ across all $10$ attempted Table~1 codes. Because Halla's published distances are \code{QDistRnd} (\code{DistRandCSS}, $30{,}000$ information sets) \emph{upper bounds} explicitly not claimed exact, every \code{ACCEPT\_FULL} \code{MATCH} settles that upper bound as the exact minimum distance. \code{qdist-cert} certifies \textbf{$8$ of $9$ attempted codes exact} (including $[[64,4,11]]_3$ at $14{,}784{,}289$ nodes and $[[40,4,9]]_5$ at $28{,}972{,}511$ nodes). Under the monolithic $10^8$-node smoke cap, $[[48,4,10]]_5$ hit \code{node\_limit} at $D = 9$ (\code{INCOMPLETE}) and $[[60,4,11]]_5$ certified calibration layers $D = 7, 8$ ($915{,}116$ and $12{,}269{,}916$ nodes, both \code{ACCEPT\_FULL}) before hitting the cap at $D = 9$.
+  \item \textbf{Spencer et al.~\cite{Spencer2026qudit}:} Rebuilt all $9$ Table~2 codes over $\Fthree$ and $\Ffive$, reproducing $n$, $k$, and check weights. Under \code{CERT-SPEC-r3}, $8/9$ MIP values were certified exact, while $[[84,6,5]]_5$ was \code{NOT\_CERTIFIABLE} because weight-$\le 4$ stabilizers cause \code{pure t 2} to fail (only $d \le 5$ checked). With the \code{CERT-SPEC-r4} \code{b2} block (Theorem~\ref{thm:b2}), $[[84,6,5]]_5$ certified \code{ACCEPT\_FULL} ($d = 5$ exact; dual-ISA digest \code{c5ed57a4\ldots}, cert SHA-256 \code{84379732\ldots}, $1.66$\,s \code{x86} / $0.77$\,s \code{arm}), bringing Spencer et al.\ to \textbf{$9/9$ certificate-checked exact}.
+  \item \textbf{Bravyi et al.~\cite{Bravyi2024gross} (binary demonstrations only, zero binary claim):} $[[72,12,6]]_2$ ($316$ nodes) and $[[90,8,10]]_2$ ($42{,}591$ nodes, $10{,}029$\,B cert, dual-ISA digest \code{ce344138\ldots}) both \code{MATCH} their published exact ILP distances.
+\end{enumerate}
+
+\begin{table}[!htbp]
+\centering
+\caption{Dual-ISA (\code{x86\_64} == \code{aarch64}) \code{qdist-cert} certification against published qudit codes (Halla~\cite{Halla2026twisted}, Spencer et al.~\cite{Spencer2026qudit}) and binary regression demonstrations (Bravyi et al.~\cite{Bravyi2024gross}, no binary claim). Zero published values were contradicted. All \code{MATCH} rows yielded byte-identical \code{ACCEPT\_FULL} certificates across both ISAs.}
+\label{tab:published}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.10}
+\begin{tabular}{@{}llllrrrrl@{}}
+\toprule
+\textbf{Source \& ID} & \textbf{Code} & \textbf{Pub.\ $d$ (Meth.)} & \textbf{Cert Mode} & \textbf{Nodes} & \textbf{x86 E/C (s)} & \textbf{Cert (B)} & \textbf{Outcome} & \textbf{Cert SHA-256} \\
+\midrule
+Halla \code{HA\_26\_6\_5} & $[[26,6,5]]_3$ & $5$ (QDistRnd) & \code{pure t=2} & --- & $0.02 / 0.02$ & $436$ & \textbf{MATCH} & \code{7aa6a13c\ldots} \\
+\rowcolor{RowShade}
+Halla \code{HA\_24\_4\_6} & $[[24,4,6]]_5$ & $6$ (QDistRnd) & \code{bnb D=5} & $26{,}480$ & $0.07 / 0.06$ & $83{,}562$ & \textbf{MATCH} & \code{906e81af\ldots} \\
+Halla \code{HA\_30\_4\_7} & $[[30,4,7]]_5$ & $7$ (QDistRnd) & \code{bnb D=6} & $234{,}342$ & $0.43 / 0.35$ & $84{,}135$ & \textbf{MATCH} & \code{69fb6048\ldots} \\
+\rowcolor{RowShade}
+Halla \code{HA\_42\_4\_8} & $[[42,4,8]]_3$ & $8$ (QDistRnd) & \code{bnb D=7} & $57{,}361$ & $0.08 / 0.11$ & $17{,}281$ & \textbf{MATCH} & \code{16bd3664\ldots} \\
+Halla \code{HA\_48\_6\_8} & $[[48,6,8]]_5$ & $8$ (QDistRnd) & \code{bnb D=7} & $1{,}129{,}145$ & $3.72 / 4.68$ & $84{,}674$ & \textbf{MATCH} & \code{d5ba3023\ldots} \\
+\rowcolor{RowShade}
+Halla \code{HA\_48\_4\_9} & $[[48,4,9]]_3$ & $9$ (QDistRnd) & \code{bnb D=8} & $488{,}092$ & $0.69 / 1.05$ & $17{,}447$ & \textbf{MATCH} & \code{c27e2f76\ldots} \\
+Halla \code{HA\_40\_4\_9} & $[[40,4,9]]_5$ & $9$ (QDistRnd) & \code{bnb D=8} & $28{,}972{,}511$ & $82.97 / 160.91$ & $85{,}481$ & \textbf{MATCH} & \code{c0de4f33\ldots} \\
+\rowcolor{RowShade}
+Halla \code{HA\_64\_4\_11} & $[[64,4,11]]_3$ & $11$ (QDistRnd) & \code{bnb D=10} & $14{,}784{,}289$ & $22.05 / 39.24$ & $17{,}719$ & \textbf{MATCH} & \code{f002beed\ldots} \\
+Halla \code{HA\_48\_4\_10} & $[[48,4,10]]_5$ & $10$ (QDistRnd) & \code{bnb D=9} & $>10^8$ cap & $310.63 / \text{---}$ & --- & \code{INCOMPLETE} & (cap $10^8$) \\
+\rowcolor{RowShade}
+Halla \code{HA\_60\_4\_11} & $[[60,4,11]]_5$ & $11$ (QDistRnd) & \code{D=7,8} cal. & $12.27\text{M}$ ($D_8$) & $34.86 / 70.51$ & --- & Calibrated & ($D_9 > 10^8$) \\
+\midrule
+Spencer \code{SP\_28\_4\_5} & $[[28,4,5]]_5$ & $5$ (MIP) & \code{pure t=2} & --- & $0.18 / 0.15$ & $445$ & \textbf{MATCH} & \code{3bcd3b66\ldots} \\
+\rowcolor{RowShade}
+Spencer \code{SP\_30\_4\_5} & $[[30,4,5]]_3$ & $5$ (MIP) & \code{pure t=2} & --- & $0.02 / 0.02$ & $452$ & \textbf{MATCH} & \code{038cca04\ldots} \\
+Spencer \code{SP\_30\_4\_5} & $[[30,4,5]]_5$ & $5$ (MIP) & \code{pure t=2} & --- & $0.20 / 0.17$ & $453$ & \textbf{MATCH} & \code{109dcf62\ldots} \\
+\rowcolor{RowShade}
+Spencer \code{SP\_48\_4\_7} & $[[48,4,7]]_3$ & $7$ (MIP) & \code{bnb D=6} & $3{,}868$ & $0.05 / 0.06$ & $13{,}033$ & \textbf{MATCH} & \code{585403b0\ldots} \\
+Spencer \code{SP\_48\_4\_7} & $[[48,4,7]]_5$ & $7$ (MIP) & \code{bnb D=6} & $56{,}282$ & $0.46 / 0.35$ & $62{,}062$ & \textbf{MATCH} & \code{e06fbad8\ldots} \\
+\rowcolor{RowShade}
+Spencer \code{SP\_54\_6\_6} & $[[54,6,6]]_5$ & $6$ (MIP) & \code{bnb D=5} & $45{,}660$ & $0.60 / 0.38$ & $168{,}420$ & \textbf{MATCH} & \code{f9792104\ldots} \\
+Spencer \code{SP\_64\_8\_5} & $[[64,8,5]]_5$ & $5$ (MIP) & \code{pure t=2} & --- & $1.71 / 1.37$ & $590$ & \textbf{MATCH} & \code{7634793a\ldots} \\
+\rowcolor{RowShade}
+Spencer \code{SP\_88\_8\_5} & $[[88,8,5]]_3$ & $5$ (MIP) & \code{pure t=2} & --- & $0.48 / 0.34$ & $685$ & \textbf{MATCH} & \code{7b3b0ad2\ldots} \\
+\textbf{Spencer \code{SP\_84\_6\_5}} & $[[84,6,5]]_5$ & $5$ (MIP) & \textbf{\code{r4 b2 D=4}} & --- & $1.66 / \text{---}$ & (r4 \code{b2}) & \textbf{MATCH} & \code{84379732\ldots} \\
+\midrule
+Bravyi \code{BB\_72\_12\_6} & $[[72,12,6]]_2$ & $6$ (ILP, demo) & \code{bnb D=5} & $316$ & --- & --- & \textbf{MATCH} & (binary ctrl) \\
+\rowcolor{RowShade}
+Bravyi \code{BB\_90\_8\_10} & $[[90,8,10]]_2$ & $10$ (ILP, demo) & \code{bnb D=9} & $42{,}591$ & $0.12 / 0.15$ & $10{,}029$ & \textbf{MATCH} & \code{f383e3d6\ldots} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Companion Dual-ISA CSS Audit (26 Codes, \texorpdfstring{$p \in \{3,5,7\}$}{p in {3,5,7}}) and \texorpdfstring{$[[130,6,16]]_3$}{[[130,6,16]]\_3} Erasure Separation}
+\label{sec:css_audit}
+
+Because Halla's twisted-torus tables~\cite{Halla2026twisted} and Liang--Chen's Table~I(a) $[[130,6,16]]_3$ code~\cite{LiangChen2026} are CSS codes, exploiting the $X$/$Z$ sector split reduces search branching dramatically compared with general non-CSS symplectic search. We therefore executed a companion dual-ISA (\code{x86\_64} == \code{aarch64}, identical \code{cross\_isa\_digest = ebc1ea93\ldots}, $587.69$\,s \code{x86} / $190.36$\,s \code{arm}) sector-by-sector CSS verification across \textbf{$26$ published twisted-torus codes} ($25$ rows of Halla Tables~1--6 across $p \in \{3, 5, 7\}$ plus Liang--Chen Table~I(a) $[[130,6,16]]_3$). \textbf{Scope distinction:} This companion CSS enumerator checks $(H_X, H_Z)$ independently across five portable ISO C++20 builds (forward order \code{-O3}, reversed order \code{-O2 -D\_GLIBCXX\_ASSERTIONS}, \code{-DCOUNT\_MIN}, \code{-DEXPORT\_MIN}, and \code{ASan+UBSan}), verifying $104$ upper witnesses ($104$ single-site mutations rejected) and $6/6$ negative controls (truncated cutoff, stabilizer-as-logical, witness mutation, wrong $H_Z$ sign, wrong twist shear, and invalid $p = 2$ fixture), but does \emph{not} emit \code{QDCERT 2} Merkle certificates.
+
+\begin{table}[!htbp]
+\centering
+\caption{Companion dual-ISA (\code{x86\_64} == \code{aarch64}, digest \code{ebc1ea93\ldots}) CSS sector-by-sector distance audit across all $26$ published twisted-torus codes ($25$ Halla~\cite{Halla2026twisted} Tables~1--6 rows + Liang--Chen~\cite{LiangChen2026} Table~I(a); $858{,}936{,}364$ total forward nodes across $52$ searches; forward == reverse order; $0$ contradictions). Distinct from non-CSS \code{QDCERT 2} Merkle certificates.}
+\label{tab:css26}
+\scriptsize
+\setlength{\tabcolsep}{3.4pt}
+\renewcommand{\arraystretch}{1.09}
+\begin{tabular}{@{}llrrrr|llrrrr@{}}
+\toprule
+\textbf{Src / Tab.} & \textbf{Code} & \textbf{Est.} & \textbf{$d_X,d_Z$} & \textbf{$X$ Nodes} & \textbf{$Z$ Nodes} & \textbf{Src / Tab.} & \textbf{Code} & \textbf{Est.} & \textbf{$d_X,d_Z$} & \textbf{$X$ Nodes} & \textbf{$Z$ Nodes} \\
+\midrule
+Halla T1 & $[[42,4]]_3$ & $8$ & $8,8$ & $6{,}970$ & $7{,}110$ & Halla T4 & $[[80,6]]_5$ & $12$ & $12,12$ & $9{,}356{,}394$ & $6{,}920{,}658$ \\
+\rowcolor{RowShade}
+Halla T1 & $[[48,4]]_3$ & $9$ & $9,9$ & $49{,}780$ & $39{,}644$ & Halla T5 & $[[24,4]]_7$ & $6$ & $6,6$ & $6{,}956$ & $9{,}152$ \\
+Halla T1 & $[[64,4]]_3$ & $11$ & $11,11$ & $424{,}172$ & $411{,}690$ & Halla T5 & $[[28,4]]_7$ & $7$ & $7,7$ & $42{,}290$ & $39{,}188$ \\
+\rowcolor{RowShade}
+Halla T1 & $[[78,4]]_3$ & $12$ & $12,12$ & $1{,}383{,}682$ & $1{,}479{,}396$ & Halla T5 & $[[32,4]]_7$ & $7$ & $7,7$ & $33{,}320$ & $25{,}268$ \\
+Halla T1 & $[[102,4]]_3$ & $15$ & $15,15$ & $31{,}338{,}730$ & $30{,}358{,}010$ & Halla T5 & $[[48,4]]_7$ & $10$ & $10,10$ & $5{,}693{,}540$ & $5{,}236{,}868$ \\
+\rowcolor{RowShade}
+Halla T1 & $[[114,4]]_3$ & $16$ & $16,16$ & $84{,}035{,}314$ & $85{,}925{,}600$ & Halla T5 & $[[56,4]]_7$ & $11$ & $11,11$ & $12{,}430{,}706$ & $11{,}224{,}124$ \\
+Halla T2 & $[[26,6]]_3$ & $5$ & $5,5$ & $186$ & $192$ & Halla T5 & $[[64,4]]_7$ & $12$ & $12,12$ & $66{,}443{,}576$ & $68{,}551{,}238$ \\
+\rowcolor{RowShade}
+Halla T2 & $[[78,6]]_3$ & $11$ & $11,11$ & $230{,}260$ & $242{,}672$ & Halla T6 & $[[76,6]]_7$ & $11$ & $11,11$ & $7{,}567{,}040$ & $7{,}840{,}964$ \\
+Halla T2 & $[[104,6]]_3$ & $14$ & $14,14$ & $6{,}307{,}668$ & $6{,}636{,}492$ & Halla T3 & $[[24,4]]_5$ & $6$ & $6,6$ & $2{,}778$ & $3{,}026$ \\
+\rowcolor{RowShade}
+Halla T2 & $[[130,6]]_3$ & $16$ & $16,16$ & $64{,}665{,}166$ & $63{,}824{,}030$ & Halla T3 & $[[30,4]]_5$ & $7$ & $7,7$ & $16{,}826$ & $17{,}434$ \\
+Liang--Chen & $[[130,6]]_3$ & $16$ & $16,16$ & $67{,}981{,}736$ & $65{,}450{,}198$ & Halla T3 & $[[40,4]]_5$ & $9$ & $9,9$ & $379{,}762$ & $326{,}166$ \\
+\rowcolor{RowShade}
+Halla T3 & $[[48,4]]_5$ & $10$ & $10,10$ & $1{,}180{,}494$ & $1{,}126{,}578$ & Halla T3 & $[[60,4]]_5$ & $11$ & $11,11$ & $3{,}536{,}286$ & $4{,}983{,}286$ \\
+Halla T4 & $[[48,6]]_5$ & $8$ & $8,8$ & $23{,}038$ & $31{,}010$ & Halla T3 & $[[72,4]]_5$ & $13$ & $13,13$ & $70{,}724{,}022$ & $64{,}365{,}678$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:css26} confirms $d_X = d_Z = d_{\text{est}}$ across all $26/26$ codes, including the two $\Ffive$ codes ($[[48,4,10]]_5$ and $[[60,4,11]]_5$) that exceeded the non-CSS $10^8$-node smoke cap in Table~\ref{tab:published}, all seven $\Fseven$ codes up to $[[64,4,12]]_7$ and $[[76,6,11]]_7$, and both $[[130,6,16]]_3$ codes.
+
+\paragraph{Minimum-weight erasure inequivalence on $[[130,6,16]]_3$.} Both Halla Table~2 ($\alpha=13, \beta=5, \gamma=-11$, $f = 1 - x^2 - x^2 y^{-3}$, $g = 1 + x^2 y^2 - x^{-1} y^{-2}$) and Liang--Chen Table~I(a) ($\alpha=13, \beta=5, \gamma=3$, $f = 1 + x + x^2 y^3$, $g = 1 + y - x^{-2} y^2$) share identical parameters $[[130, 6, 16]]_3$ and twist dimensions. Exhaustive enumeration of all weight-$16$ nontrivial logical operators (dual-ISA byte-identical under \code{COUNT\_MIN} and \code{EXPORT\_MIN}, verified independently on both $X$ and direct $Z$ sectors with signed-duality cross-checks and linear-algebraic centralizer/stabilizer rank audits per orbit) yields Table~\ref{tab:erasures}.
+
+\begin{table}[!htbp]
+\centering
+\caption{Dual-ISA verified minimum-weight ($w = 16$) logical and erasure-support census separating the Halla Table~2 and Liang--Chen Table~I(a) $[[130,6,16]]_3$ code subspaces under site permutations and arbitrary one-site unitaries.}
+\label{tab:erasures}
+\scriptsize
+\setlength{\tabcolsep}{3.6pt}
+\renewcommand{\arraystretch}{1.11}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+\textbf{Instance ($[[130,6,16]]_3$)} & \textbf{Pure $X$} & \textbf{Pure $Z$} & \textbf{Overlap} & \textbf{Uncorr.\ 16-Erasures} & \textbf{Wt-16 Paulis} & \textbf{Orbits} \\
+\midrule
+Halla, Table~2~\cite{Halla2026twisted} & $650$ & $650$ & $0$ & \textbf{$1{,}300$} & $2{,}600$ & $20$ \\
+\rowcolor{RowShade}
+Liang \& Chen, Table~I(a)~\cite{LiangChen2026} & $715$ & $715$ & $0$ & \textbf{$1{,}430$} & $2{,}860$ & $22$ \\
+\midrule
+\textbf{Difference (LC $-$ Halla)} & $+65$ & $+65$ & $0$ & \textbf{$+130$} ($+10.0\%$) & $+260$ & $+2$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+By the Knill--Laflamme erasure recovery criterion~\cite{Knill1997theory}, a known erased subset $S$ of sites permits exact recovery of every encoded state if and only if no nontrivial logical Pauli operator is supported entirely inside $S$. Because both site permutations and tensor products of arbitrary one-site unitaries preserve the exact correctability of every erased subset of fixed cardinality, the distinct counts of uncorrectable $16$-site erasure sets ($1{,}300$ versus $1{,}430$, with every support attaining centralizer/stabilizer rank signature $(1,0,0,0)$ or $(0,1,0,0)$ and thus exactly two nontrivial physical Pauli representatives ignoring global phase) establish that the two $[[130, 6, 16]]_3$ code subspaces are \textbf{inequivalent under site permutations combined with arbitrary one-site unitaries}. No assertion is made regarding equivalence under entangling circuits, nor about decoder-specific performance under stochastic Pauli or circuit-level noise (out of $\binom{130}{16} \approx 1.215 \times 10^{20}$ subsets, the $10\%$ relative difference in the leading $p^{16}$ coefficient represents a small absolute difference at moderate erasure rates).
+
+%======================================================================
+\section{Reproducibility, Trusted Computing Base, and Limitations}
+\label{sec:repro}
+
+\subsection{Local Verification Invocations}
+\label{sec:repro_cmds}
+
+All repository files are pinned by strict SHA-256 manifests (\code{SHA256SUMS} at the repository root and \nolinkurl{lean/QdistBnb/SHA256SUMS}). An independent verifier with an ISO C++20 compiler (\code{g++} or \code{clang++}) and Python~3 can validate integrity, source hash-disjointness, clean compilation, and built-in self-tests directly:
+
+\begin{codebox}{Repository Integrity, C++20 Build, and Certificate Replay Usage}
+\scriptsize
+\begin{verbatim}
+sha256sum --strict -c SHA256SUMS
+python3 repro/verify_all.py
+
+# Compile standalone generator and hash-disjoint verifier (zero local headers):
+g++ -std=c++20 -O2 -Wall -Wextra src/qdist_search.cpp -o qdist_search
+g++ -std=c++20 -O2 -Wall -Wextra src/qdist_check.cpp  -o qdist_check
+
+# Example 1: Emit and fully verify P3W6 [[144,36,8]]_3 (CERT-SPEC-r4):
+./qdist_search emit codes/p3w6.qdcode p3w6.qdcert \
+    bnb=7 sym=block:36 witness=file:codes/p3w6_witness.qdvec
+./qdist_check verify codes/p3w6.qdcode p3w6.qdcert full
+
+# Example 2: Degenerate d >= 5 certification (CERT-SPEC-r4 b2 block):
+./qdist_search emit code.qdcode code.qdcert b2=1 witness=find:5 sym=block:42
+./qdist_check verify code.qdcode code.qdcert full
+
+# Example 3: Stage-3 sharded emission, range replay, and attested merge:
+./qdist_search cells code.qdcode part_0_4.qdcells bnb=12 sym=block:43 roots=0:4
+./qdist_check replay code.qdcode part_0_4.qdcells > att_0_4.txt
+./qdist_search assemble code.qdcode full.qdcert bnb=12 sym=block:43 parts=part_0_4.qdcells,...
+./qdist_check verify code.qdcode full.qdcert attest att_0_4.txt ...
+
+# Example 4: Verify pure-Init Lean 4.37.0 O6 soundness proof (leanprover/lean4:v4.37.0):
+cd lean/QdistBnb && sha256sum --strict -c SHA256SUMS && lake build
+lean --stdin < Audit.lean && leanchecker --fresh QdistBnb && leanchecker --fresh QdistBnbProbe
+\end{verbatim}
+\end{codebox}
+
+\subsection{Consolidated Trusted Computing Base and Explicit Scope Limits}
+\label{sec:limits}
+
+To prevent overclaiming, every component of the trusted computing base (TCB) and every remaining verification gap is listed explicitly:
+\begin{enumerate}[leftmargin=1.4em,itemsep=1pt,topsep=1.5pt]
+  \item \textbf{C++20 compiler, standard library, and hardware:} Full replay trusts \code{src/qdist\_check.cpp}, the C++20 compiler/stdlib, and the host CPU. Hardware and backend miscompilation risks are mitigated (though not formally eliminated) by dual-ISA (\code{x86\_64} == \code{aarch64}) bit-identical execution.
+  \item \textbf{Author independence:} \code{qdist\_search.cpp} and \code{qdist\_check.cpp} are hash-disjoint and share no code, but were authored by the same researcher; independent third-party re-implementations from \code{spec/CERT-SPEC.md} remain valuable.
+  \item \textbf{Outside-Lean \code{O6} gaps and single-ISA Lean build:} As detailed in \S\ref{sec:lean_audit}, symmetry/scaling root reduction, minimum-weight $\implies$ \code{Irreducible}, Condition~B2 $\implies$ \code{CompSound} (\code{A1}), and C++-to-\code{QBnb.search} correspondence remain prose. Furthermore, \code{lean/QdistBnb/} was built and \code{leanchecker --fresh} audited on \code{aarch64} only; reproducing the Lean build on \code{x86\_64} is straightforward via the pinned \code{lean-toolchain}.
+  \item \textbf{Stage-3 \code{C43-A} $D=12$ merge pending:} All five root-range shards ($312/312$ cells) passed \code{ATTEST\_OK}, but final \code{verify ... attest} merge (\code{ACCEPT\_FULL\_ATTESTED}) has not yet executed; accordingly, this paper claims dual-ISA \code{ACCEPT\_FULL} $12 \le d \le 13$ for \code{C43-A} and reports $D = 12$ strictly as shard-attested pending merge.
+  \item \textbf{Full replay cost vs.\ spot audits:} Like \code{hyqec} and \code{05oz/certify}, full verification costs comparable CPU time to search ($\sim 1.9\times$--$2.2\times$ search time on \code{C43-A} $D=11$). Fast checking holds only in \code{spot} mode, which is probabilistic and never certifies a lower bound.
+  \item \textbf{CSS enumerator distinction and field/size bounds:} \code{CERT-SPEC-r4} currently targets $p \in \{2, 3, 5\}$ and $n \le 256$ (with zero binary claim). The companion $26$-code CSS audit extends to $p = 7$ on CSS inputs but does not emit \code{QDCERT 2} Merkle certificates.
+\end{enumerate}
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+\code{qdist-cert} v1.1.0 brings standalone, hash-disjoint, replayable exact-distance certification---previously established for binary qubit stabilizer codes---to odd-prime ($\Fthree, \Ffive$) general non-CSS stabilizer codes at block lengths $n \sim 120$--$260$. By combining the \code{CERT-SPEC-r4} certificate format (obligations \code{O1}--\code{O6}, basis-invariant \code{group\_sha256}, exact-key degenerate \code{b2} lower bounds, and Stage-3 attested root-range sharding) with the pure-\code{Init} Lean~4.37.0 pruning soundness theorem \code{QBnb.search\_sound}, the toolchain closes the major prose gap in branch-and-bound pruning soundness while remaining free of SAT solvers, Python runtimes, or proof assistants in the verification hot path. Across dual-ISA verification with zero contradictions, \code{qdist-cert} certifies non-CSS qudit codes up to $422$\,M monolithic nodes ($3.46$\,B sharded nodes across five \code{ATTEST\_OK} parts), settles $8/9$ attempted QDistRnd upper bounds of Halla and $9/9$ MIP values of Spencer et al.\ as exact, and---paired with its companion dual-ISA CSS audit---confirms $26$ published twisted-torus codes through $[[130,6,16]]_3$ while separating the Halla and Liang--Chen $[[130,6,16]]_3$ code subspaces by $1{,}300$ versus $1{,}430$ uncorrectable $16$-site erasure patterns. \textbf{Priority is unassessed.}
+
+\vspace{2pt}
 {\footnotesize\raggedright
+\let\oldthebibliography\thebibliography
+\renewcommand{\thebibliography}[1]{\oldthebibliography{#1}\setlength{\itemsep}{1.5pt}\setlength{\parskip}{0pt}}
 \bibliographystyle{plain}
 \bibliography{references}
 }

@@ -1,6 +1,6 @@
 {
-  "title": "qdist-cert: Standalone Replayable Exact-Distance Certificates for Odd-Prime Non-CSS Stabilizer Codes",
-  "description": "Version 1.0.0. Standalone ISO C++20 exact-distance certificate generator (qdist_search.cpp) and hash-disjoint standard-library verifier (qdist_check.cpp) implementing CERT-SPEC-r2 for odd-prime (GF(3), GF(5)) non-CSS quantum stabilizer codes. Dual-ISA verified across x86_64 and aarch64 with byte-identical ACCEPT_FULL replay on P3W6 [[144, 36, 8]]_3 (16 roots, 240 cells, 67,564 nodes, verified weight-8 logical) and 7/7 tamper mutant rejections. Makes no claim for binary codes (crediting 05oz/certify, QECLean, Lean-QEC, QEDist, and hyqec); pruning-rule soundness O6 is disclosed as trusted prose. Priority is unassessed.",
+  "title": "qdist-cert: Replayable Exact-Distance Certificates and Mechanized Pruning Soundness for Odd-Prime Non-CSS Stabilizer Codes",
+  "description": "Version 1.1.0. Full scientific paper and standalone ISO C++20 exact-distance certificate generator (src/qdist_search.cpp) and hash-disjoint standard-library verifier (src/qdist_check.cpp) implementing CERT-SPEC-r4 (QDCERT 2) for odd-prime (GF(3), GF(5)) general non-CSS quantum stabilizer codes, together with the pure-Init Lean 4.37.0 formalization of pruning-rule soundness O6 (lean/QdistBnb/QdistBnb.lean, QBnb.search_sound, 24/24 standard-axiom theorems, 0 build warnings, leanchecker --fresh on aarch64). Includes dual-ISA verified certificates for P3W6 [[144,36,8]]_3, P5W6 [[144,36,8]]_5, C43-A [[172,43]]_3 (D=10,11 ACCEPT_FULL giving 12 <= d <= 13, plus all 5 Stage-3 D=12 shards ATTEST_OK awaiting final merge), and published twisted-torus qudit codes (M. Halla 8/9 settled exact; Spencer et al. 9/9 certified exact including [[84,6,5]]_5 via the CERT-SPEC-r4 b2 block; 0 contradictions), plus a companion dual-ISA CSS audit of 26 published codes (p in {3,5,7} up to [[130,6,16]]_3) establishing 1,300 vs 1,430 uncorrectable 16-site erasures. Makes no claim for binary (p = 2) codes (crediting 05oz/certify, QECLean, Lean-QEC, QEDist, hyqec, and CertBounds). Priority is unassessed.",
   "upload_type": "publication",
   "publication_type": "preprint",
   "creators": [
@@ -11,11 +11,14 @@
     }
   ],
   "license": "apache-2.0",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "keywords": [
     "quantum error correction",
     "qudit stabilizer codes",
     "exact distance certification",
+    "branch and bound",
+    "formal verification",
+    "Lean 4",
     "C++20"
   ]
 }

@@ -1,4 +1,4 @@
-// qdist-check r2: independent checker for QDCERT 1 certificates (CERT-SPEC-r2; file format as in r1).
+// qdist-check r4: independent checker for QDCERT 2 certificates (CERT-SPEC-r4: b2 block, range replay + attestation merge).
 // Written from the specification text only; shares no source file with the searcher.
 // ISO C++20, standard library only.
 //
@@ -31,21 +31,21 @@ class Digest256 {
         static const uint32_t iv[8] = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
                                        0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
         std::memcpy(st_, iv, sizeof(st_));
-        pending_.clear();
+        fill_ = 0;
         nbytes_ = 0;
     }
     void feed(const void *data, size_t len) {
         const unsigned char *c = static_cast<const unsigned char *>(data);
         nbytes_ += len;
-        pending_.insert(pending_.end(), c, c + len);
-        size_t off = 0;
-        while (pending_.size() - off >= 64) { compress(&pending_[off]); off += 64; }
-        if (off) pending_.erase(pending_.begin(), pending_.begin() + static_cast<long>(off));
+        for (size_t i = 0; i < len; i++) {
+            blk_[fill_++] = c[i];
+            if (fill_ == 64) { compress(blk_); fill_ = 0; }
+        }
     }
     void feed(const std::string &s) { feed(s.data(), s.size()); }
     std::string finish_raw() {
         uint64_t bitlen = nbytes_ * 8ULL;
-        std::vector<unsigned char> tail(pending_);
+        std::vector<unsigned char> tail(blk_, blk_ + fill_);
         tail.push_back(0x80);
         while (tail.size() % 64 != 56) tail.push_back(0);
         for (int s = 56; s >= 0; s -= 8) tail.push_back(static_cast<unsigned char>((bitlen >> s) & 0xff));
@@ -59,7 +59,8 @@ class Digest256 {
 
   private:
     uint32_t st_[8];
-    std::vector<unsigned char> pending_;
+    unsigned char blk_[64] = {};
+    size_t fill_ = 0;
     uint64_t nbytes_ = 0;
     static uint32_t ror(uint32_t v, unsigned s) { return (v >> s) | (v << (32u - s)); }
     void compress(const unsigned char *blk) {
@@ -596,7 +597,141 @@ void check_nonlccss(const Problem &P, const Echelon &S, int q, const std::vector
     R.add("nonlccss ok site " + std::to_string(q));
 }
 
-int run_verify(const std::string &codePath, const std::string &certPath, bool full, int K, unsigned long long seed) {
+
+std::string group_hash(const Problem &P, const Echelon &S) {
+    std::vector<size_t> ord(S.rows.size());
+    for (size_t i = 0; i < ord.size(); i++) ord[i] = i;
+    std::sort(ord.begin(), ord.end(), [&](size_t a, size_t b) { return S.lead[a] < S.lead[b]; });
+    std::string g = "QDGROUP1 " + std::to_string(P.f.p) + " " + std::to_string(P.n) + " " + std::to_string(S.rows.size()) + "\n";
+    for (size_t i : ord) {
+        const Row &rw = S.rows[i];
+        for (size_t j = 0; j < rw.size(); j++) { if (j) g += ' '; g += static_cast<char>('0' + rw[j]); }
+        g += '\n';
+    }
+    return sha256_hex(g);
+}
+
+void check_symmetry(const Problem &P, const Echelon &S, int b) {
+    if (b <= 1) return;
+    for (const Row &h : P.gens) {
+        Row g(h.size(), 0);
+        for (int q = 0; q < P.n; q++) {
+            int pq = (q / b) * b + ((q % b) + 1) % b;
+            g[static_cast<size_t>(pq)] = h[static_cast<size_t>(q)];
+            g[static_cast<size_t>(P.n + pq)] = h[static_cast<size_t>(P.n + q)];
+        }
+        if (!S.contains(g)) throw Reject{"sym_not_automorphism"};
+    }
+}
+
+std::string read_file(const std::string &path, const char *why) {
+    std::ifstream in(path, std::ios::binary);
+    if (!in) throw Reject{why};
+    std::ostringstream ss; ss << in.rdbuf();
+    return ss.str();
+}
+
+// CERT-SPEC-r4 5A: replay one QDCELLS part and attest it
+int run_replay(const std::string &codePath, const std::string &partPath) {
+    Report R;
+    R.add("qdist-check 1 attest");
+    try {
+        Problem P = load_code(codePath);
+        auto L = split_lines(read_file(partPath, "io_part"));
+        if (L.size() < 6 || L[0] != "QDCELLS 1" || L.back() != "end") throw Reject{"part_format"};
+        for (int i = 0; i < P.m; i++) {
+            auto s = syn_of(P, P.gens[static_cast<size_t>(i)]);
+            for (int x : s) if (x) throw Reject{"code_not_isotropic"};
+        }
+        Echelon S; S.build(P.gens, P.f);
+        std::string codeSha = sha256_hex(P.raw), gh = group_hash(P, S);
+        if (L[1] != "code_sha256 " + codeSha) throw Reject{"code_hash_mismatch"};
+        if (L[2] != "group_sha256 " + gh) throw Reject{"group_hash_mismatch"};
+        auto h = split_ws(L[3]);
+        size_t i = 0;
+        expect(h, i++, "bnb"); expect(h, i++, "D");
+        int D = static_cast<int>(to_int(h.at(i++)));
+        expect(h, i++, "sym");
+        int b = 1; std::string symTxt = "none";
+        if (i < h.size() && h[i] == "none") { i++; }
+        else if (i < h.size() && h[i] == "block") { i++; b = static_cast<int>(to_int(h.at(i++))); symTxt = "block " + std::to_string(b); }
+        else throw Reject{"format_sym"};
+        if (h.size() != i + 4) throw Reject{"format_part_header"};
+        expect(h, i, "roots"); expect(h, i + 2, "cells");
+        long long nRoots = to_int(h[i + 1]), nCells = to_int(h[i + 3]);
+        if (D < 5 || b < 1 || P.n % b != 0 || symTxt == "block 1") throw Reject{"part_params"};
+        auto rg = split_ws(L[4]);
+        if (rg.size() != 6) throw Reject{"format_range"};
+        expect(rg, 0, "range"); expect(rg, 3, "cells");
+        long long rlo = to_int(rg[1]), rhi = to_int(rg[2]), clo = to_int(rg[4]), chi = to_int(rg[5]);
+        check_symmetry(P, S, b);
+        Replayer E(P, S);
+        E.prepare_b2();
+        int nb = P.n / b, lines = P.f.p + 1;
+        if (nRoots != static_cast<long long>(nb) * lines) throw Reject{"bnb_root_count"};
+        if (rlo < 0 || rhi > nRoots || rlo >= rhi) throw Reject{"part_range"};
+        std::vector<std::vector<int>> eligs;
+        long long allCells = 0, offset = 0;
+        for (int ri = 0; ri < nRoots; ri++) {
+            auto st = E.enter_root((ri / lines) * b, ri % lines);
+            if (st.zero) throw Reject{"bnb_root_zero"};
+            if (ri < rlo) offset += static_cast<long long>(st.elig.size());
+            allCells += static_cast<long long>(st.elig.size());
+            eligs.push_back(st.elig);
+        }
+        if (allCells != nCells || offset != clo) throw Reject{"part_cell_offsets"};
+        size_t at = 5;
+        std::string body;
+        for (long long ri = rlo; ri < rhi; ri++) {
+            if (at >= L.size()) throw Reject{"format_eof"};
+            std::string want = "root " + std::to_string(ri) + " blk " + std::to_string(ri / lines) + " line " +
+                               std::to_string(ri % lines) + " nbr " + std::to_string(eligs[static_cast<size_t>(ri)].size());
+            if (L[at] != want) throw Reject{"part_root_line"};
+            body += L[at++] + "\n";
+        }
+        long long ci = clo;
+        unsigned long long nodes = 0;
+        for (long long ri = rlo; ri < rhi; ri++) {
+            auto st = E.enter_root(static_cast<int>((ri / lines) * b), static_cast<int>(ri % lines));
+            for (int j = 0; j < static_cast<int>(st.elig.size()); j++) {
+                if (at >= L.size()) throw Reject{"format_eof"};
+                auto cl = split_ws(L[at]);
+                if (cl.size() != 10) throw Reject{"format_cell"};
+                expect(cl, 0, "cell"); expect(cl, 2, "root"); expect(cl, 4, "br"); expect(cl, 6, "nodes"); expect(cl, 8, "tr");
+                if (to_int(cl[1]) != ci || to_int(cl[3]) != ri || to_int(cl[5]) != j) throw Reject{"bnb_cell_coverage"};
+                std::string trHex;
+                unsigned long long nn = E.replay_cell(st.elig, j, D, static_cast<uint32_t>(ri), trHex);
+                if (E.hit()) throw Reject{"bnb_logical_found"};
+                if (nn != static_cast<unsigned long long>(to_int(cl[7]))) throw Reject{"bnb_cell_nodes_mismatch_" + std::to_string(ci)};
+                if (trHex != cl[9]) throw Reject{"bnb_cell_transcript_mismatch_" + std::to_string(ci)};
+                nodes += nn;
+                body += L[at++] + "\n";
+                ci++;
+            }
+        }
+        if (ci != chi || at != L.size() - 1) throw Reject{"part_trailer"};
+        R.add("code_sha256 " + codeSha);
+        R.add("group_sha256 " + gh);
+        R.add("bnb D " + std::to_string(D) + " sym " + symTxt + " roots " + std::to_string(nRoots) + " cells " + std::to_string(nCells));
+        R.add("range " + std::to_string(rlo) + " " + std::to_string(rhi) + " cells " + std::to_string(clo) + " " + std::to_string(chi));
+        R.add("replayed_cells " + std::to_string(chi - clo) + " replayed_nodes " + std::to_string(nodes));
+        R.add("digest " + sha256_hex(body));
+        R.add("verdict ATTEST_OK");
+        for (auto &l : R.lines) std::cout << l << "\n";
+        return 0;
+    } catch (const Reject &rj) {
+        R.add("verdict REJECT " + rj.why);
+        for (auto &l : R.lines) std::cout << l << "\n";
+        return 1;
+    } catch (const std::exception &) {
+        R.add("verdict REJECT format_exception");
+        for (auto &l : R.lines) std::cout << l << "\n";
+        return 1;
+    }
+}
+
+int run_verify(const std::string &codePath, const std::string &certPath, bool full, int K, unsigned long long seed,
+               const std::vector<std::string> &attest) {
     Report R;
     R.add("qdist-check 1");
     try {
@@ -609,13 +744,16 @@ int run_verify(const std::string &codePath, const std::string &certPath, bool fu
         auto next = [&]() -> std::vector<std::string> { if (at >= L.size()) throw Reject{"format_eof"}; return split_ws(L[at++]); };
         auto peek = [&]() -> std::string { if (at >= L.size()) throw Reject{"format_eof"}; return L[at].substr(0, L[at].find(' ')); };
 
-        if (L.empty() || L[0] != "QDCERT 1") throw Reject{"cert_magic"};
+        if (L.empty() || L[0] != "QDCERT 2") throw Reject{"cert_magic"};
         at = 1;
         auto t = next(); expect(t, 0, "code_sha256");
         if (t.size() != 2 || !is_hex64(t[1])) throw Reject{"format_code_sha"};
         std::string codeSha = sha256_hex(P.raw);
         R.add("code_sha256 " + codeSha);
         if (t[1] != codeSha) throw Reject{"code_hash_mismatch"};
+        t = next(); expect(t, 0, "group_sha256");
+        if (t.size() != 2 || !is_hex64(t[1])) throw Reject{"format_group_sha"};
+        std::string groupClaim = t[1];
 
         t = next();
         if (t.size() != 8) throw Reject{"format_field"};
@@ -629,6 +767,21 @@ int run_verify(const std::string &codePath, const std::string &certPath, bool fu
         Echelon S; S.build(P.gens, P.f);
         int rank = static_cast<int>(S.rows.size());
         if (to_int(t[7]) != rank) throw Reject{"rank_mismatch"};
+        {
+            // canonical RREF: rows sorted by pivot column (section 2A)
+            std::vector<size_t> ord(S.rows.size());
+            for (size_t i = 0; i < ord.size(); i++) ord[i] = i;
+            std::sort(ord.begin(), ord.end(), [&](size_t a, size_t b) { return S.lead[a] < S.lead[b]; });
+            std::string g = "QDGROUP1 " + std::to_string(P.f.p) + " " + std::to_string(P.n) + " " + std::to_string(rank) + "\n";
+            for (size_t i : ord) {
+                const Row &rw = S.rows[i];
+                for (size_t j = 0; j < rw.size(); j++) { if (j) g += ' '; g += static_cast<char>('0' + rw[j]); }
+                g += '\n';
+            }
+            std::string gh = sha256_hex(g);
+            if (gh != groupClaim) throw Reject{"group_hash_mismatch"};
+            R.add("group_sha256 " + gh);
+        }
         R.add("field " + std::to_string(P.f.p) + " n " + std::to_string(P.n) + " rows " + std::to_string(P.m) +
               " rank " + std::to_string(rank) + " k " + std::to_string(P.n - rank) + " isotropic yes");
 
@@ -649,6 +802,18 @@ int run_verify(const std::string &codePath, const std::string &certPath, bool fu
             if (!is_hex64(t[6])) throw Reject{"format_digest"};
             check_pure(P, tt, static_cast<unsigned long long>(to_int(t[4])), t[6], R);
             proven = std::max(proven, static_cast<long long>(2 * tt + 1));
+        }
+        if (peek() == "b2") {
+            // CERT-SPEC-r4 4A: B2 alone gives d >= 5 (every weight <= 4 element of C-perp lies in S)
+            t = next();
+            if (t.size() != 3) throw Reject{"format_b2"};
+            expect(t, 1, "D");
+            if (to_int(t[2]) != 4) throw Reject{"b2_D"};
+            Replayer E2(P, S);
+            E2.prepare_b2();
+            R.add("b2 ok lower 5");
+            R.add("obligation b2_precondition verified yes (B2 => no logical of weight <= 4)");
+            proven = std::max(proven, static_cast<long long>(5));
         }
         if (peek() == "bnb") {
             t = next();
@@ -730,7 +895,39 @@ int run_verify(const std::string &codePath, const std::string &certPath, bool fu
             if (hexify(mroot) != merkleClaim) throw Reject{"bnb_merkle_mismatch"};
             // choose cells to replay
             std::vector<size_t> pick;
-            if (full) {
+            bool attested = false;
+            if (!attest.empty()) {
+                // CERT-SPEC-r4 5A: per-range checker attestations replace local replay
+                struct Att { long long rlo, rhi, clo, chi; std::string digest; };
+                std::vector<Att> atts;
+                std::string hdr = "bnb D " + std::to_string(D) + " sym " + symTxt + " roots " + std::to_string(nRoots) + " cells " + std::to_string(nCells);
+                for (const auto &af : attest) {
+                    auto A = split_lines(read_file(af, "io_attest"));
+                    if (A.size() != 8 || A[0] != "qdist-check 1 attest" || A[7] != "verdict ATTEST_OK") throw Reject{"attest_format"};
+                    if (A[1] != "code_sha256 " + codeSha || A[2] != "group_sha256 " + groupClaim || A[3] != hdr) throw Reject{"attest_mismatch"};
+                    auto rg = split_ws(A[4]);
+                    if (rg.size() != 6 || rg[0] != "range" || rg[3] != "cells") throw Reject{"attest_format"};
+                    auto dg = split_ws(A[6]);
+                    if (dg.size() != 2 || dg[0] != "digest" || !is_hex64(dg[1])) throw Reject{"attest_format"};
+                    atts.push_back({to_int(rg[1]), to_int(rg[2]), to_int(rg[4]), to_int(rg[5]), dg[1]});
+                }
+                std::sort(atts.begin(), atts.end(), [](const Att &x, const Att &y) { return x.rlo < y.rlo; });
+                long long nr = 0, nc = 0;
+                for (const auto &a : atts) {
+                    if (a.rlo != nr || a.clo != nc || a.rhi <= a.rlo || a.rhi > nRoots || a.chi < a.clo || a.chi > nCells) throw Reject{"attest_coverage"};
+                    std::string body;
+                    for (long long ri = a.rlo; ri < a.rhi; ri++) body += leaves[static_cast<size_t>(ri)] + "\n";
+                    for (long long c = a.clo; c < a.chi; c++) body += leaves[static_cast<size_t>(nRoots + c)] + "\n";
+                    if (sha256_hex(body) != a.digest) throw Reject{"attest_digest_mismatch"};
+                    nr = a.rhi; nc = a.chi;
+                }
+                if (nr != nRoots || nc != nCells) throw Reject{"attest_coverage"};
+                attested = true;
+                full = true;   // every cell replayed, by attestation
+            }
+            if (attested) {
+                for (size_t c = 0; c < cells.size(); c++) pick.push_back(c);
+            } else if (full) {
                 for (size_t c = 0; c < cells.size(); c++) pick.push_back(c);
             } else {
                 size_t want = std::min(static_cast<size_t>(K), cells.size());
@@ -752,6 +949,7 @@ int run_verify(const std::string &codePath, const std::string &certPath, bool fu
             int curRoot = -1;
             std::vector<int> curElig;
             for (size_t c : pick) {
+                if (attested) { replayedNodes += cells[c].nodes; continue; }
                 const Cl &cl = cells[c];
                 if (cl.ri != curRoot) {
                     auto st = E.enter_root(rootSite[static_cast<size_t>(cl.ri)], rootLine[static_cast<size_t>(cl.ri)]);
@@ -776,8 +974,10 @@ int run_verify(const std::string &codePath, const std::string &certPath, bool fu
             R.add(std::string("obligation symmetry ") + (b > 1 ? "automorphism_verified yes" : "none_needed"));
             R.add("obligation b2_precondition verified yes");
             R.add("obligation pruning rederived_cells " + std::to_string(pick.size()) + " of " + std::to_string(nCells) +
-                  (full ? " complete yes" : " complete no") + " (each prune and branch recomputed by the checker engine)");
-            R.add("obligation pruning_rule_soundness trusted_prose CERT-SPEC-r2 section 7 (not formalised)");
+                  (full ? " complete yes" : " complete no") + (attested ?
+                  " (recomputed by the checker engine in " + std::to_string(attest.size()) + " range attestations; their authenticity rests on their receipts)" :
+                  " (each prune and branch recomputed by the checker engine)"));
+            R.add("obligation pruning_rule_soundness lean_checked_relative_to_A1_A3 (QBnb.search_sound; outside-Lean steps per CERT-SPEC-r4 section 7)");
             if (!full)
                 R.add("note spot: " + std::to_string(nCells - static_cast<long long>(pick.size())) +
                       " cells not replayed are accepted on the prover commitment; lower bound is probabilistic, not certified");
@@ -813,7 +1013,7 @@ int run_verify(const std::string &codePath, const std::string &certPath, bool fu
         if (upper >= 0 && upper < proven) throw Reject{"claim_inconsistent"};
         R.add("claim lower " + std::to_string(proven) + " upper " + (upper < 0 ? std::string("none") : std::to_string(upper)) +
               ((upper == proven) ? " exact yes" : " exact no"));
-        R.add(spotUsed ? "verdict ACCEPT_SPOT" : "verdict ACCEPT_FULL");
+        R.add(spotUsed ? "verdict ACCEPT_SPOT" : (attest.empty() ? "verdict ACCEPT_FULL" : "verdict ACCEPT_FULL_ATTESTED"));
         for (auto &l : R.lines) std::cout << l << "\n";
         return 0;
     } catch (const Reject &rj) {
@@ -845,13 +1045,16 @@ int selftest() {
 int main(int argc, char **argv) {
     std::vector<std::string> a(argv + 1, argv + argc);
     if (a.size() == 1 && a[0] == "selftest") return qc::selftest();
-    if (a.size() == 4 && a[0] == "verify" && a[3] == "full") return qc::run_verify(a[1], a[2], true, 0, 0);
+    if (a.size() == 4 && a[0] == "verify" && a[3] == "full") return qc::run_verify(a[1], a[2], true, 0, 0, {});
+    if (a.size() >= 5 && a[0] == "verify" && a[3] == "attest")
+        return qc::run_verify(a[1], a[2], false, 0, 0, std::vector<std::string>(a.begin() + 4, a.end()));
+    if (a.size() == 3 && a[0] == "replay") return qc::run_replay(a[1], a[2]);
     if (a.size() == 6 && a[0] == "verify" && a[3] == "spot") {
         int K = std::atoi(a[4].c_str());
         unsigned long long seed = std::strtoull(a[5].c_str(), nullptr, 10);
         if (K < 1) { std::cerr << "usage\n"; return 2; }
-        return qc::run_verify(a[1], a[2], false, K, seed);
+        return qc::run_verify(a[1], a[2], false, K, seed, {});
     }
-    std::cerr << "usage: qdist_check selftest | verify <code> <cert> full | verify <code> <cert> spot <K> <seed>\n";
+    std::cerr << "usage: qdist_check selftest | verify <code> <cert> full | verify <code> <cert> spot <K> <seed> | verify <code> <cert> attest <att...> | replay <code> <part>\n";
     return 2;
 }
