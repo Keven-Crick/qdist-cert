@@ -1,10 +1,10 @@
 # `qdist-cert`: Replayable Exact-Distance Certificates and Mechanized Pruning Soundness for Odd-Prime Non-CSS Stabilizer Codes
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25450223.svg)](https://doi.org/10.5281/zenodo.25450223)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25454037.svg)](https://doi.org/10.5281/zenodo.25454037)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 
 **Author:** Keven Crick (`kevencrick@icloud.com`, ORCID: [0009-0005-1705-5205](https://orcid.org/0009-0005-1705-5205))  
-**Version:** `1.1.3` (December 20, 2026) · **Zenodo Concept DOI:** [`10.5281/zenodo.25442508`](https://doi.org/10.5281/zenodo.25442508) (v1.1.3: [`10.5281/zenodo.25450223`](https://doi.org/10.5281/zenodo.25450223))  
+**Version:** `1.1.4` (December 20, 2026) · **Zenodo Concept DOI:** [`10.5281/zenodo.25442508`](https://doi.org/10.5281/zenodo.25442508) (v1.1.4: [`10.5281/zenodo.25454037`](https://doi.org/10.5281/zenodo.25454037))  
 **Full Scientific Paper:** [`paper/main.pdf`](paper/main.pdf) · **Specification (`CERT-SPEC-r4`):** [`spec/CERT-SPEC.md`](spec/CERT-SPEC.md) · **Lean 4 Proof (`O6`):** [`lean/QdistBnb/`](lean/QdistBnb/)  
 **Contribution Badges:** *Original Discovery* (companion 16-site erasure-support separation of two $[[130,6,16]]_3$ codes) · *Formalization* (pure-`Init` Lean 4.37.0 `QBnb.search_sound` for obligation `O6`) · *Independent Verification* (dual-ISA replayable `QDCERT 2` certificates for non-CSS qudit codes and published twisted-torus tables).  
 **Compounding Leverage:** Provides a zero-external-dependency ISO C++20 certificate format (`QDCERT 2`), hash-disjoint standard-library checker, and mechanized branch-and-bound soundness theorem reusable across prime-field stabilizer code discovery and third-party distance audits. **Priority is unassessed.**

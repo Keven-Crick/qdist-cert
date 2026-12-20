@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""End-to-end clean-room verifier for qdist-cert v1.1.3.
+"""End-to-end clean-room verifier for qdist-cert v1.1.4.
 Fails loudly if no C++20 compiler is available. Verifies hash-disjointness, compiles both
 qdist_search & qdist_check (-std=c++20 -O2 -Wall -Wextra), runs both selftest suites,
 replays the bundled P3W6 [[144,36,8]]_3 certificate (ACCEPT_FULL, 240/240 cells, 67,564 nodes),
 and verifies a tamper negative control (REJECT claim_lower_not_canonical)."""
-import pathlib, shutil, subprocess, sys, tempfile
+import hashlib, pathlib, shutil, subprocess, sys, tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 assert not (ROOT / ".github").exists(), "Forbidden .github directory present"
@@ -48,6 +48,14 @@ with tempfile.TemporaryDirectory() as td:
     lines = cp.stdout.strip().splitlines()
     if cp.returncode != 0 or lines[-1:] != ["verdict ACCEPT_FULL"]:
         raise SystemExit(f"FAIL: P3W6 full replay failed (rc={cp.returncode}):\n{cp.stdout}\n{cp.stderr}")
+    cert_sha = hashlib.sha256(cert_p3w6.read_bytes()).hexdigest()
+    expected_cert_sha = "d278d8cd47944e5f7bfbaf9356404fb75fc1b360191255e953b42d5c817e5e4b"
+    if cert_sha != expected_cert_sha:
+        raise SystemExit(f"FAIL: codes/p3w6.qdcert SHA-256 mismatch: {cert_sha} != {expected_cert_sha}")
+    out_sha = hashlib.sha256(cp.stdout.encode("utf-8")).hexdigest()
+    expected_out_sha = "531b7b5567d8c013ccafa6ca0ccbc620e45becefc325eeeb70ad06e029e1f1f5"
+    if out_sha != expected_out_sha:
+        raise SystemExit(f"FAIL: P3W6 full replay stdout SHA-256 mismatch: {out_sha} != {expected_out_sha}")
     for expected in (
         "field 3 n 144 rows 108 rank 108 k 36 isotropic yes",
         "bnb ok D 7 sym block 36 roots 16 cells 240 replayed 240 replayed_nodes 67548 total_nodes 67564 total_nodes_verified yes lower 8",
