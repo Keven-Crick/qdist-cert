@@ -2,9 +2,9 @@ cff-version: 1.2.0
 message: "If you use qdist-cert, CERT-SPEC-r4, or QdistBnb, please cite it as below."
 type: software
 title: "qdist-cert: Replayable Exact-Distance Certificates and Mechanized Pruning Soundness for Odd-Prime Non-CSS Stabilizer Codes"
-version: 1.1.0
+version: 1.1.1
 date-released: 2026-12-20
-doi: "10.5281/zenodo.25449603"
+doi: "10.5281/zenodo.25449814"
 license: Apache-2.0
 repository-code: "https://github.com/Keven-Crick/qdist-cert"
 authors:
